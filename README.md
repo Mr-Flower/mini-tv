@@ -158,6 +158,30 @@ tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 - [ ] Verificare fluidità e temperatura sulla Pi 4
 - [ ] Stampare e provare il case
 
+### Versione 2
+
+- [ ] Decidere lo schermo da 7 pollici: modello, risoluzione, misure
+- [ ] Rendere il case più riconoscibile, con una forma tutta sua
+- [ ] Case parametrico nelle quattro versioni:
+
+| | Raspberry Pi 4 | Raspberry Pi 5 |
+|---|---|---|
+| **5 pollici** | modellato, da stampare | da fare |
+| **7 pollici** | da fare | da fare |
+
+- [ ] Per la Pi 5 verificare cavo DSI (connettore diverso), posizione delle porte, calore e alimentatore
+- [ ] Per il 7 pollici adattare la risoluzione in `converti.py`, se lo schermo supera 800x480
+
+### Pubblicazione
+
+- [ ] Guida completa: acquisti, stampa, montaggio, collegamenti, installazione
+- [ ] Elenco dei pezzi consigliati per ogni versione, con link Amazon
+- [ ] Foto delle versioni stampate e montate
+- [ ] Modelli su MakerWorld, **solo dopo averli stampati e provati**
+- [ ] Scegliere le licenze di codice e modelli
+- [ ] Controllare la cronologia (l'email dei commit diventa visibile) e rendere pubblica la repo
+- [ ] Una release per ogni versione
+
 ## Crediti
 
 Il font è M PLUS Rounded 1c, con licenza SIL Open Font License (`tv/mpv/OFL.txt`). Nessun video è incluso.

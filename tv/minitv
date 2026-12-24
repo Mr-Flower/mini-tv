@@ -1,0 +1,17 @@
+#!/bin/sh
+# Uso: minitv [CARTELLA_DELLE_SERIE] [opzioni di mpv]
+# Tasti: su/giù scorrono, Invio avvia o mette in pausa (tenuto: spegne),
+#        sinistra/destra volume, M muto (tenuto: sottotitoli), Esc chiude.
+# Con MINITV_PC=1 (AppImage): senza cartella chiede quale aprire; A/D indietro e avanti di 10 secondi,
+#        Pag su/giù episodio prima e dopo, F o doppio clic schermo intero, O cambia cartella.
+qui=$(dirname "$(readlink -f "$0")")
+case "$1" in
+    ""|-*) serie=; [ -n "$MINITV_PC" ] || serie="$qui/../serie" ;;
+    *) serie=$1; shift ;;
+esac
+MINITV_SERIE=
+if [ -n "$serie" ]; then MINITV_SERIE=$(realpath "$serie") || exit 1; fi
+MINITV_STATO=${MINITV_STATO:-${XDG_STATE_HOME:-$HOME/.local/state}/minitv/stato.json}
+mkdir -p "$(dirname "$MINITV_STATO")" || exit 1
+export MINITV_SERIE MINITV_STATO
+exec mpv --config-dir="$qui/mpv" "$@"

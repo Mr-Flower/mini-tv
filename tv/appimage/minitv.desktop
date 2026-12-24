@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mini TV
+Comment=Le tue serie, un episodio dopo l'altro
+Exec=minitv
+Icon=minitv
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupWMClass=minitv

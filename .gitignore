@@ -1,0 +1,12 @@
+# Video: mai nella repo
+serie/
+anteprima/assets/prova/
+*.mkv
+*.mp4
+*.avi
+# Generati
+.venv/
+case/out/
+__pycache__/
+*.AppImage
+.impeccable/

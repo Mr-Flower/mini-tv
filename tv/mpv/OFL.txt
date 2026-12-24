@@ -1,0 +1,4 @@
+Copyright 2016 The Rounded M+ Project Authors.
+M PLUS Rounded 1c; i due file in fonts/ uniscono i sottoinsiemi latino e latino esteso di Google Fonts.
+
+

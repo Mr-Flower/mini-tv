@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini TV: anteprima dell'interfaccia</title>
+<style>
+@font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-500-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 800; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-800-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 800; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-800-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --desk: #c9d3d6; --desk-ink: #17262b; --desk-soft: #40545b;
+  --case: #ff7a1a; --case-edge: #dc6208;
+  --ink: #0d1517; --text: #f4f7f5; --soft: #b9c7c6; --track: rgb(255 255 255 / .28); --accent: #f4f7f5;
+  --out: cubic-bezier(.16, 1, .3, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+::selection { background: var(--case); color: var(--ink); }
+body { min-height: 100vh; background: var(--desk); color: var(--desk-ink); font: 500 16px/1.5 "M PLUS Rounded 1c", sans-serif; display: grid; justify-items: center; align-content: center; gap: 28px; padding: 28px 24px 36px; }
+
+/* Frontale: 159,5 x 88,8 mm, 7,34 px per mm */
+.fit { position: relative; }
+.tv { position: absolute; left: 0; top: 0; width: 1171px; height: 652px; transform-origin: 0 0; background: var(--case); border-radius: 36px; box-shadow: 0 26px 44px -18px rgb(23 38 43 / .55); }
+.tv::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 26px solid; border-color: #ff9240 #ee6c0f var(--case-edge) #ff8630; }
+.lcd { position: absolute; left: 84px; top: 86px; width: 800px; height: 480px; overflow: hidden; background: #000; color: var(--text); outline: 5px solid #16110d; }
+.knob { position: absolute; left: 969px; width: 117px; height: 117px; border: 0; border-radius: 50%; background: #1b1d1f; cursor: grab; touch-action: none; box-shadow: 0 14px 18px -6px rgb(20 20 20 / .5); }
+.knob:active { cursor: grabbing; }
+.knob:focus-visible, .states button:focus-visible { outline: 4px solid var(--desk-ink); outline-offset: 4px; }
+.knob svg { display: block; width: 100%; height: 100%; }
+.knob.down svg { scale: .95; }
+#kSerie { top: 135px; } #kVol { top: 399px; }
+
+/* Schermo */
+.lcd > * { position: absolute; }
+canvas { inset: 0; }
+video { inset: 0; width: 800px; height: 480px; object-fit: contain; background: #000; }
+b, h1, h2 { font-weight: 800; }
+.bold { font-weight: 800; }
+.num { font-variant-numeric: tabular-nums; }
+.sub { white-space: pre-line; left: 80px; right: 80px; bottom: 26px; text-align: center; font: 800 29px/1.25 "M PLUS Rounded 1c"; -webkit-text-stroke: 6px #000; paint-order: stroke fill; transition: translate .2s var(--out); }
+.panel { left: 24px; right: 24px; padding: 0 28px; background: rgb(13 21 23 / .9); border-radius: 14px; transition: opacity .18s var(--out), translate .18s var(--out); }
+.panel.hide { opacity: 0; }
+.track { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
+.track i { position: absolute; inset: 0; border-radius: 6px; background: var(--accent); transform-origin: 0 50%; }
+#volume { top: 24px; height: 76px; display: grid; grid-template-columns: 116px 1fr 60px; align-items: center; gap: 20px; font-size: 28px; }
+#volume.hide { translate: 0 -12px; } #volume b:last-child { text-align: right; }
+#next { top: 24px; right: auto; height: 76px; line-height: 76px; font-size: 27px; }
+#next.hide { translate: 0 -12px; }
+#pause { bottom: 24px; height: 138px; padding-top: 18px; }
+#pause.hide { translate: 0 12px; }
+#pause .row { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; font-size: 23px; }
+#pause .row:first-child { font-size: 30px; line-height: 1.2; margin-bottom: 12px; }
+#pause .row:last-child { margin-top: 6px; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+#subs { top: 24px; right: auto; width: 380px; padding: 14px 12px; font-size: 27px; line-height: 48px; }
+#subs.hide { translate: 0 -12px; } #subs b, #subList div { display: block; padding: 0 16px; }
+#subList .on { background: rgb(255 255 255 / .2); border-radius: 10px; font-weight: 800; }
+
+#menu { inset: 0; background: linear-gradient(90deg, rgb(13 21 23 / .62) 0 52%, rgb(13 21 23 / .2)); }
+#list { position: absolute; inset: 0; }
+#list div { position: absolute; left: 56px; width: 500px; height: 60px; line-height: 60px; font-size: 30px; color: var(--text); transition: translate .18s var(--out); }
+#sel { position: absolute; left: 24px; top: 146px; width: 600px; height: 136px; padding: 14px 32px 0; border-radius: 14px; background: rgb(0 0 0 / .62); color: var(--text); }
+#sel h2 { font-size: 44px; line-height: 58px; }
+#sel p { font-size: 23px; line-height: 1.4; }
+#sel .track { height: 8px; margin-top: 7px; }
+#hint { position: absolute; left: 56px; right: 40px; bottom: 20px; display: flex; justify-content: space-between; font-size: 21px; color: var(--text); }
+#pos { color: var(--text); }
+
+.full { inset: 0; background: var(--ink); padding: 0 56px; display: grid; align-content: center; gap: 14px; }
+.full h2 { font-size: 42px; line-height: 1.15; } .full p { font-size: 25px; line-height: 1.35; color: var(--soft); max-width: 640px; text-wrap: balance; }
+.full .track { margin-top: 18px; height: 16px; border-radius: 8px; } .full .track i { border-radius: 8px; }
+#dark { inset: 0; background: #000; }
+[hidden] { display: none !important; }
+
+/* Guida sotto la TV */
+.guide { width: min(1171px, 100%); display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 20px 40px; }
+.guide h1, .guide h2 { font-size: 18px; line-height: 1.3; margin-bottom: 4px; }
+.guide p { color: var(--desk-soft); } kbd { font: inherit; font-weight: 800; color: var(--desk-ink); }
+.states { display: flex; flex-wrap: wrap; gap: 8px; }
+.states button { font: inherit; padding: 6px 14px; min-height: 40px; border: 0; border-radius: 10px; background: #e3e9ea; color: var(--desk-ink); cursor: pointer; }
+.states button:hover { background: #fff; } .states button:active { background: var(--case); }
+@media (max-width: 820px) { .guide { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="fit"><main class="tv" aria-label="Frontale della mini TV">
+  <section class="lcd" aria-label="Schermo">
+    <canvas id="video" width="800" height="480"></canvas>
+    <video id="ep" src="assets/prova/episodio.mp4" preload="auto" playsinline></video>
+    <p class="sub" id="sub"></p>
+    <div class="panel hide" id="subs"><b>Sottotitoli</b><div id="subList"></div></div>
+    <div class="panel hide" id="next"><span class="bold" id="nextText"></span></div>
+    <div class="panel hide" id="volume"><b id="volName">Volume</b><div class="track"><i id="volBar"></i></div><b class="num" id="volNum"></b></div>
+    <div class="panel hide" id="pause">
+      <div class="row"><b class="clip" id="pTitle"></b><span class="num" id="pEp"></span></div>
+      <div class="track"><i id="pBar"></i></div>
+      <div class="row num"><span id="pNow"></span><span id="pLeft"></span></div>
+    </div>
+    <div id="menu" hidden>
+      <div id="list"></div>
+      <div id="sel"><h2 class="clip" id="sTitle"></h2><p class="num" id="sInfo"></p><div class="track"><i id="sBar"></i></div></div>
+      <div id="hint"><span id="hintText"></span><span class="num bold" id="pos"></span></div>
+    </div>
+    <div class="full" id="empty" hidden><h2>Nessuna serie</h2><p>Dal PC apri la cartella di rete minitv, poi serie, e copia una cartella per ogni serie. Comparirà qui da sola.</p></div>
+    <div class="full" id="off" hidden><h2 id="offTitle"></h2><p id="offText"></p><div class="track"><i id="offBar"></i></div></div>
+    <div id="dark" hidden></div>
+  </section>
+  <button class="knob" id="kSerie" aria-label="Manopola serie"></button>
+  <button class="knob" id="kVol" aria-label="Manopola volume"></button>
+</main></div>
+
+<div class="guide">
+  <section><h1>Manopola serie, in alto</h1><p>Rotella o <kbd>↑</kbd> <kbd>↓</kbd> per scorrere. Clic o <kbd>Invio</kbd> per avviare e mettere in pausa. Tieni premuto per spegnere.</p></section>
+  <section><h2>Manopola volume, in basso</h2><p>Rotella o <kbd>←</kbd> <kbd>→</kbd> per regolare. Clic o <kbd>M</kbd> per il muto. Tieni premuto per i sottotitoli.</p></section>
+  <section><h2>Vai a una schermata</h2><div class="states" id="states"></div></section>
+</div>
+
+<!-- La puntata di prova è facoltativa e non sta nella repo: senza, la serie usa un disegno come le altre. -->
+<script src="assets/prova/sottotitoli.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const clock = s => pad(Math.floor(s / 60)) + ":" + pad(Math.floor(s % 60));
+// Dragon Ball Z è la puntata vera; le altre serie sono di esempio.
+const demo = [
+  { name: "Dragon Ball Z", title: "Il misterioso combattente", real: true, s: 1, e: 1, of: 1, t: 0, len: 1453, sky: ["#2b6ea8", "#f3c56b"], land: ["#c77b4a", "#8f4c33", "#4d2a28"] },
+  { name: "Friends", s: 1, e: 1, of: 24, t: 0, len: 1320, sky: ["#39406f", "#d98a8f"], land: ["#5d4a78", "#3d3560", "#221f40"] },
+  { name: "I Simpson", s: 4, e: 7, of: 22, t: 880, len: 1350, sky: ["#4aa3df", "#d9eef7"], land: ["#7dbb5b", "#4d9150", "#24603f"] },
+  { name: "Le bizzarre avventure di JoJo", s: 1, e: 3, of: 26, t: 95, len: 1440, sky: ["#4c1f5e", "#f07c5a"], land: ["#8d2f5f", "#571f4c", "#2b1233"] },
+  { name: "Lupin III", s: 1, e: 23, of: 23, t: 1100, len: 1500, sky: ["#0f2d46", "#4f8fa3"], land: ["#2b5f73", "#1b4356", "#0c2433"] },
+  { name: "One Piece", s: 1, e: 5, of: 61, t: 760, len: 1450, sky: ["#2d7fc0", "#bfe6ee"], land: ["#2f9fb3", "#1b7592", "#0d4664"] },
+];
+let shows = demo, at = 0, sel = 0, mode = "menu", from = false, vol = 45, mute = false;
+let volT = 0, nextT = 0, idle = 0, hold = 0, holding = false, offP = 0, note = "", shift = 0;
+let subT = 0, subAt = 1, volHold = 0, volLong = false;
+const SUBS = ["Nessuno", "Cartelli", "Italiano", "Inglese"], ep = $("ep");
+try { const m = JSON.parse(localStorage.minitv); demo[0].t = m.t; vol = m.vol; subAt = m.sub; } catch {}
+const remember = () => { try { localStorage.minitv = JSON.stringify({ t: demo[0].t, vol, sub: subAt }); } catch {} };
+const cur = () => shows[at], label = x => "S" + pad(x.s) + "E" + pad(x.e);
+
+function scene(x, t) {
+  const c = $("video").getContext("2d"), g = c.createLinearGradient(0, 0, 0, 400);
+  g.addColorStop(0, x.sky[0]); g.addColorStop(1, x.sky[1]); c.fillStyle = g; c.fillRect(0, 0, 800, 480);
+  c.fillStyle = "#fff4d6"; c.beginPath(); c.arc(640, 130, 46, 0, 7); c.fill();
+  const seed = x.name.length;
+  x.land.forEach((col, i) => {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, 480);
+    for (let px = 0; px <= 800; px += 8) { const u = (px + t * (6 + i * 14)) / (150 - i * 30) + seed * (i + 1); c.lineTo(px, 280 + i * 62 + Math.sin(u) * 30 + Math.sin(u * 2.3) * 13); }
+    c.lineTo(800, 480); c.fill();
+  });
+}
+const bar = (id, p) => $(id).style.transform = "scaleX(" + Math.max(0, Math.min(1, p)) + ")";
+const show = (id, on) => $(id).hidden = !on, panel = (id, on) => $(id).classList.toggle("hide", !on);
+
+function fitTitle(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  for (let s = 44; s >= 30; s -= 2) { el.style.fontSize = s + "px"; if (el.scrollWidth <= el.clientWidth) break; }
+}
+
+// Allinea il video vero a quello che la TV sta mostrando.
+function sync(x) {
+  const real = !!(x && x.real), run = real && mode === "play" && !(holding && hold > .4);
+  show("ep", real); show("video", !real);
+  ep.volume = vol / 100; ep.muted = mute;
+  if (real && Math.abs(ep.currentTime - x.t) > 1) ep.currentTime = x.t;
+  if (run && ep.paused) ep.play().catch(() => {}); else if (!run && !ep.paused) ep.pause();
+}
+function subText(x) {
+  const lang = SUBS[subAt];
+  if (x.real) return (typeof CUES === "undefined" ? [] : CUES[lang] || []).filter(c => x.t >= c[0] && x.t < c[1]).map(c => c[2]).join("\n");
+  return { Italiano: "Un sottotitolo di esempio", Inglese: "A sample subtitle" }[lang] || "";
+}
+
+function draw() {
+  const menu = mode === "menu" && shows.length, x = shows.length ? shows[menu ? sel : at] : null;
+  if (x && !x.real) scene(x, x.t);
+  sync(x);
+  if (x) $("sub").textContent = subText(x);
+  const subs = subT > 0 && (mode === "play" || mode === "pause");
+  panel("subs", subs);
+  if (subs) $("subList").replaceChildren(...SUBS.map((n, i) => { const r = document.createElement("div"); r.textContent = n; r.className = i === subAt ? "on" : ""; return r; }));
+  show("menu", menu); show("empty", mode === "menu" && !shows.length);
+  show("off", mode === "off" || (holding && hold > .4)); show("dark", mode === "dark");
+  show("sub", mode === "play" || mode === "pause");
+  $("sub").style.translate = mode === "pause" ? "0 -144px" : "";
+  panel("volume", volT > 0 && !subs && mode !== "off" && mode !== "dark"); panel("next", nextT > 0 && !subs && volT <= 0 && mode === "play"); panel("pause", mode === "pause");
+  $("volName").textContent = mute ? "Muto" : "Volume"; $("volNum").textContent = vol; bar("volBar", mute ? 0 : vol / 100);
+  if (mode === "pause") { $("pTitle").textContent = x.title || x.name; $("pEp").textContent = label(x); bar("pBar", x.t / x.len); $("pNow").textContent = clock(x.t); $("pLeft").textContent = "-" + clock(x.len - x.t); }
+  if (menu) {
+    fitTitle($("sTitle"), x.name);
+    $("sInfo").textContent = note || (x.t ? "Riprendi " + label(x) + ", mancano " + Math.ceil((x.len - x.t) / 60) + " min" : "Inizia da " + label(x));
+    bar("sBar", x.t / x.len);
+    const left = Math.ceil(15 - idle);
+    $("hintText").textContent = from && left <= 5 ? "Torno all'episodio tra " + left : "Gira per scorrere, premi per avviare";
+    $("pos").textContent = sel + 1 + " di " + shows.length;
+    const n = shows.length, ring = n >= 5, rows = [];
+    for (const [d, y] of [[-2, 18], [-1, 80], [1, 288], [2, 350]]) { const i = sel + d; if (ring || (i >= 0 && i < n)) rows.push([shows[(i + n) % n].name, y]); }
+    $("list").replaceChildren(...rows.map(([name, y]) => { const r = document.createElement("div"); r.className = "clip"; r.textContent = name; r.style.top = y + "px"; r.style.translate = "0 " + shift + "px"; return r; }));
+    if (shift) { $("list").offsetHeight; for (const r of $("list").children) r.style.translate = "0 0"; shift = 0; }
+  }
+  if (mode === "off") { $("offTitle").textContent = "Spengo la TV"; $("offText").textContent = "La posizione è salvata. Per riaccendere premi la manopola serie."; bar("offBar", 1); }
+  else if (holding) { $("offTitle").textContent = "Continua a tenere premuto"; $("offText").textContent = "La TV si spegne quando la barra è piena. Lascia per annullare."; bar("offBar", (hold - .4) / 1.6); }
+}
+function openMenu() { subT = 0; from = mode === "play"; mode = "menu"; sel = at; idle = 0; note = ""; }
+function turn(d) {
+  if (mode === "off" || mode === "dark" || !shows.length) return;
+  if (mode !== "menu") openMenu();
+  else { const n = shows.length, i = n >= 5 ? (sel + d + n) % n : Math.max(0, Math.min(n - 1, sel + d)); if (i !== sel) shift = d * 40; sel = i; idle = 0; note = ""; }
+  draw();
+}
+function press() {
+  if (subT > 0 && mode !== "menu") { subT = 0; return draw(); }
+  if (mode === "dark") { mode = "menu"; sel = at; from = false; note = ""; }
+  else if (mode === "menu" && shows.length) { at = sel; mode = "play"; note = ""; }
+  else if (mode === "play") mode = "pause"; else if (mode === "pause") mode = "play";
+  draw();
+}
+function volume(d) {
+  if (mode === "off" || mode === "dark") return;
+  if (subT > 0) { if (d) { subAt = (subAt + d + SUBS.length) % SUBS.length; subT = 6; } else subT = 0; remember(); return draw(); }
+  if (d) { mute = false; vol = Math.max(0, Math.min(100, vol + d * 5)); } else mute = !mute; volT = 2; remember(); draw();
+}
+// Volume tenuto premuto: elenco dei sottotitoli.
+function holdVol(on) {
+  clearTimeout(volHold);
+  if (on) { volLong = false; volHold = setTimeout(() => { if (mode === "play" || mode === "pause") { volLong = true; volT = 0; subT = 6; draw(); } }, 500); }
+  return volLong;
+}
+function ended() {
+  const x = cur(); x.t = 0;
+  if (x.e < x.of) { x.e++; nextT = 4; } else { x.e = 1; openMenu(); from = false; note = "Serie finita, ricomincia da " + label(x); }
+}
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(.25, (now - last) / 1000); last = now;
+  volT -= dt; nextT -= dt; subT -= dt;
+  if (holding && mode !== "off" && mode !== "dark") { hold += dt; if (hold >= 2) { holding = false; mode = "off"; offP = 0; } }
+  if (mode === "off" && (offP += dt) > 2.5) mode = "dark";
+  if (mode === "play" && !holding) {
+    const x = cur();
+    if (!x.real) x.t += dt; else if (!ep.seeking && !ep.paused) x.t = ep.currentTime;
+    if (x.real ? ep.ended : x.t >= x.len) ended();
+    $("nextText").textContent = cur().name + ", " + label(cur()); }
+  if (mode === "menu" && from && !holding && (idle += dt) >= 15) mode = "play";
+  draw();
+}, 50);
+
+// Manopole: rotella o trascinamento per girare, clic per premere.
+function knob(el, onTurn, onPress, onHold) {
+  let a = 0, y = 0, moved = false, down = false;
+  const marks = Array.from({ length: 24 }, (_, i) => '<path d="M50 3v9" transform="rotate(' + i * 15 + ' 50 50)"/>').join("");
+  el.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#090a0b" stroke-width="4">' + marks + '</g><circle cx="50" cy="50" r="36" fill="#2c2f32"/><path d="M50 19v14" stroke="#f4f7f5" stroke-width="5" stroke-linecap="round"/></svg>';
+  const spin = d => { a += d * 15; el.firstChild.style.rotate = a + "deg"; onTurn(d); };
+  el.addEventListener("wheel", e => { e.preventDefault(); if (e.deltaY) spin(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); y = e.clientY; moved = false; down = true; el.classList.add("down"); onHold(true); });
+  el.addEventListener("pointermove", e => { if (down && Math.abs(e.clientY - y) > 14) { if (!moved) onHold(false); moved = true; spin(e.clientY > y ? 1 : -1); y = e.clientY; } });
+  const up = ok => { if (!down) return; down = false; el.classList.remove("down"); const long = onHold(false); if (ok && !moved && !long) onPress(); };
+  el.addEventListener("pointerup", () => up(true)); el.addEventListener("pointercancel", () => up(false));
+  return spin;
+}
+function holdSerie(on) { const long = hold > .4; holding = on && mode !== "dark"; if (on) hold = 0; draw(); const r = !on && long; if (!on) hold = 0; return r; }
+const spinS = knob($("kSerie"), turn, press, holdSerie);
+const spinV = knob($("kVol"), volume, () => volume(0), holdVol);
+ep.addEventListener("error", () => { demo[0].real = false; });
+ep.addEventListener("loadedmetadata", () => { demo[0].len = ep.duration; });
+setInterval(remember, 2000); addEventListener("pagehide", remember);
+let enter = false;
+addEventListener("keydown", e => {
+  if (e.target.closest(".states")) return;
+  const k = { ArrowUp: () => spinS(-1), ArrowDown: () => spinS(1), ArrowLeft: () => spinV(-1), ArrowRight: () => spinV(1) }[e.key];
+  if (e.key.toLowerCase() === "m" && !e.repeat) holdVol(true);
+  if (k) { e.preventDefault(); k(); }
+  if (e.key === "Enter") { e.preventDefault(); if (!enter) { enter = true; holdSerie(true); } }
+});
+addEventListener("keyup", e => {
+  if (e.key.toLowerCase() === "m" && !holdVol(false)) volume(0);
+  if (e.key === "Enter" && enter) { enter = false; if (!holdSerie(false)) press(); } });
+
+const reset = m => { shows = demo; mode = m; from = false; volT = nextT = subT = 0; mute = false; note = ""; holding = false; hold = 0; };
+const jumps = {
+  "Accensione": () => { reset("menu"); at = sel = 0; },
+  "Titolo lungo": () => { reset("menu"); sel = 3; },
+  "Riproduzione": () => reset("play"),
+  "Volume": () => { reset("play"); volT = 4; },
+  "Muto": () => { reset("play"); mute = true; volT = 4; },
+  "Sottotitoli": () => { reset("play"); subT = 6; },
+  "Pausa": () => reset("pause"),
+  "Episodio successivo": () => { reset("play"); at = 5; ended(); },
+  "Fine serie": () => { reset("play"); at = 4; demo[4].e = demo[4].of; ended(); },
+  "Spegnimento": () => { reset("off"); offP = 0; },
+  "Nessuna serie": () => { reset("menu"); shows = []; },
+};
+for (const [name, go] of Object.entries(jumps)) { const b = document.createElement("button"); b.textContent = name; b.onclick = () => { go(); draw(); }; $("states").append(b); }
+function fit() { const k = Math.min(1, (document.documentElement.clientWidth - 48) / 1171, Math.max(.5, (innerHeight - 250) / 652)); const f = document.querySelector(".fit"); f.style.width = 1171 * k + "px"; f.style.height = 652 * k + "px"; f.firstElementChild.style.transform = "scale(" + k + ")"; }
+addEventListener("resize", fit); fit(); document.fonts.ready.then(() => { $("sTitle").textContent = ""; draw(); }); (jumps[decodeURIComponent(location.hash.slice(1))] || (() => {}))(); draw();
+</script>
+</html>

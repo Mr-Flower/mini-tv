@@ -65,6 +65,23 @@ serie/
 
 Non serve rinominare i file: vengono riconosciute le forme più comuni (`S01E05`, `1x05`, `Episodio 5`, `- 05`) e l'episodio 2 viene prima del 10.
 
+### Link e canali in diretta
+
+Al posto dei video, una cartella può contenere un file `.m3u` con un link per riga (`http`, `https`, `rtsp`, `rtmp`):
+
+```
+#EXTM3U
+#EXTINF:-1,Serie - S01E01 - Titolo
+http://server/serie/episodio1.mkv
+#EXTINF:-1,Serie - S01E02 - Titolo
+http://server/serie/episodio2.mkv
+```
+
+- Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata.
+- **Ogni altro link** è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
+- Un `.m3u` messo direttamente nella cartella principale prende il nome del file.
+- I link possono contenere password: non condividere questi file.
+
 ## Come funziona la TV
 
 - **Manopola serie:** gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
@@ -72,7 +89,8 @@ Non serve rinominare i file: vengono riconosciute le forme più comuni (`S01E05`
 - La serie cambia solo su conferma. Se apri il menu durante un episodio e non tocchi niente per 15 secondi, l'episodio riprende.
 - A fine episodio parte il successivo; a fine serie si torna al menu.
 - Ogni serie ricorda episodio, minuto e sottotitoli. La posizione è salvata ogni 10 secondi, quindi regge anche se manca la corrente.
-- Un file rovinato viene saltato.
+- Un file rovinato viene saltato. Se un link non risponde si torna al menu con un avviso.
+- Una diretta non ha barra né ripresa e continua dietro il menu; dopo una pausa di oltre 20 secondi riparte da adesso.
 - Le serie in 4:3 restano in 4:3, con le barre nere ai lati: l'immagine non viene mai stirata.
 
 Per provarla senza hardware apri `anteprima/index.html` in un browser.

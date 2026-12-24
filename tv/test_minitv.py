@@ -4,7 +4,9 @@ import os
 import socket
 import subprocess
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -57,6 +59,34 @@ class Tv:
             self.cmd("quit")
         out = self.p.communicate(timeout=10)[0]
         assert "Lua error" not in out and "stack traceback" not in out, out
+
+
+def serve(folder):
+    """Server web che permette di saltare avanti nei file, come fanno NAS e Jellyfin."""
+    class Files(BaseHTTPRequestHandler):
+        def do_GET(self):
+            try:
+                data = (folder / self.path.lstrip("/")).read_bytes()
+            except OSError:
+                return self.send_error(404)
+            start = int((self.headers.get("Range") or "bytes=0-").split("=")[1].split("-")[0])
+            self.send_response(206 if "Range" in self.headers else 200)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(len(data) - start))
+            if "Range" in self.headers:
+                self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+            self.end_headers()
+            try:
+                self.wfile.write(data[start:])
+            except OSError:
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 def clip(path, secs=30):
@@ -195,6 +225,59 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("ENTER", 1)
     assert tv.file() == "Serie - S01E02.mkv", "la cartella recente è già la prima della lista"
     tv.close()
+
+    # File .m3u: elenco di episodi, canale in diretta, link che non risponde.
+    web, liste = Path(tmp, "web"), Path(tmp, "liste")
+    for n in (1, 2):
+        clip(web / f"6443{n}.mkv", 20)
+    (web / "tv").mkdir()
+    http = serve(web)
+    base = f"http://127.0.0.1:{http.server_port}"
+    hls = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "quiet", "-re", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=10", "-c:v", "libx264", "-preset", "ultrafast", "-g", "10",
+                            "-f", "hls", "-hls_time", "1", "-hls_list_size", "10", "-hls_flags", "delete_segments", web / "tv" / "live.m3u8"])
+    try:
+        for name, text in {
+            "Canale/canale.m3u": f"{base}/tv/live.m3u8\n",
+            "Rotto/x.m3u": f"{base}/manca.mkv\n",
+            "Serie/episodi.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Serie - S01E01 - Uno\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
+        }.items():
+            (liste / name).parent.mkdir(parents=True)
+            (liste / name).write_text(text, newline="")
+        time.sleep(12)
+        (Path(tmp) / "stato.json").unlink()
+        tv = Tv(tmp, liste, **pc)
+        assert tv.get("path") is None, "i link non si aprono da soli nel menu"
+        tv.tap("ENTER", 3)
+        assert tv.file() == "live.m3u8" and tv.get("time-pos") > 2 and not tv.get("pause"), "la diretta parte da adesso"
+        tv.tap("d")
+        tv.tap("DOWN", 0.6)
+        assert not tv.get("pause"), "la diretta va avanti dietro il menu"
+        tv.tap("ENTER", 2)
+        assert not tv.get("pause")
+        tv.tap("DOWN", 0.6)
+        tv.tap("DOWN", 0.6)
+        assert tv.get("path") is None
+        tv.tap("ENTER", 1.5)
+        assert tv.get("path") is None and tv.get("idle-active"), "link che non risponde: si torna al menu"
+        tv.tap("DOWN")
+        tv.tap("ENTER", 2.5)
+        assert tv.file() == "64431.mkv"
+        tv.cmd("set_property", "time-pos", 19)
+        time.sleep(3)
+        assert tv.file() == "64432.mkv", "gli episodi dell'elenco vanno in fila: " + tv.file()
+        tv.cmd("set_property", "time-pos", 11)
+        time.sleep(1)
+        tv.close()
+        s = json.loads(tv.state.read_text())["serie"]
+        assert s["Canale"].get("dur") is None, s
+        tv = Tv(tmp, liste, **pc)
+        tv.tap("ENTER", 1.5)
+        assert tv.file() == "64432.mkv" and 11 <= tv.get("time-pos") < 16, "riprende dallo stesso episodio e minuto"
+        tv.close()
+    finally:
+        hls.kill()
+        hls.wait()
+        http.shutdown()
 
     # Sulla TV i tasti del PC non fanno nulla.
     tv = Tv(tmp, serie)

@@ -1,56 +1,56 @@
 # Mini TV
 
-Una piccola TV da scrivania che riproduce in ordine gli episodi delle tue serie. Si accende, riprende da dove eri rimasto e si comanda con due manopole. Dentro ci sono un Raspberry Pi 4, uno schermo da 7 pollici e una cassa, in un case stampato in 3D.
+A small desktop TV that plays the episodes of your series in order. Turn it on and it picks up where you left off; two knobs control everything. Inside there are a Raspberry Pi 4, a 7-inch screen and a speaker, in a 3D-printed case.
 
-Lo stesso programma funziona anche su un PC Linux, come AppImage.
+The same program also runs on a Linux PC, as an AppImage. The on-screen interface is in Italian.
 
 <p>
-<img src="immagini/fronte.png" width="49%" alt="Il case da 7 pollici visto da davanti: schermo e due manopole">
-<img src="immagini/retro.png" width="49%" alt="Il case da 7 pollici visto da dietro: quattro lamelle inclinate e la presa USB-C">
+<img src="immagini/fronte.png" width="49%" alt="The 7-inch case from the front: screen and two knobs">
+<img src="immagini/retro.png" width="49%" alt="The 7-inch case from the back: four slanted vents and the USB-C socket">
 </p>
 <p>
-<img src="immagini/menu.png" width="49%" alt="Il menu delle serie">
-<img src="immagini/pausa.png" width="49%" alt="Un episodio in pausa">
+<img src="immagini/menu.png" width="49%" alt="The series menu">
+<img src="immagini/pausa.png" width="49%" alt="A paused episode">
 </p>
 
-## Stato
+## Status
 
-| Parte | Stato |
+| Part | Status |
 |---|---|
-| Programma (menu, ripresa, volume, sottotitoli, audio) | funziona su PC, con test automatici |
-| AppImage per PC | funziona, richiede `mpv` installato |
-| Conversione degli episodi | funziona, provata su un episodio vero |
-| Anteprima nel browser | completa |
-| Case, da 7 e da 5 pollici | modellato, **mai stampato**: alcune misure sono provvisorie |
-| Raspberry: manopole, audio, avvio automatico, cartella di rete | da fare |
+| Program (menu, resume, volume, subtitles, audio) | works on PC, with automated tests |
+| AppImage for PC | works, requires `mpv` to be installed |
+| Episode conversion | works, tried on a real episode |
+| Browser preview | complete |
+| Case, 7-inch and 5-inch | designed, **not printed yet**: the 3D files will be published once printed and tested |
+| Raspberry Pi: knobs, audio, automatic start, network folder | to do |
 
-## Uso su PC
+## Using it on a PC
 
-Serve `mpv` 0.36 o successivo. Scarica l'AppImage dalla pagina delle release, poi:
+You need `mpv` 0.36 or later. Download the AppImage from the releases page, then:
 
 ```bash
 chmod +x MiniTV-x86_64.AppImage
 ./MiniTV-x86_64.AppImage
 ```
 
-Le serie vanno nella cartella `MiniTV` della tua home, creata al primo avvio. **Non serve convertire i video**: mpv legge gli originali.
+Series go in the `MiniTV` folder in your home directory, created on first launch. **There is no need to convert the videos**: mpv plays the originals.
 
-| Tasto | Cosa fa |
+| Key | What it does |
 |---|---|
-| ↑ ↓ | scorre le serie; durante un episodio apre il menu |
-| Invio | avvia, pausa; tenuto premuto chiude |
-| ← → | volume; nel menu scelgono l'episodio |
-| M | muto; tenuto premuto apre i sottotitoli, e premuto ancora le lingue dell'audio |
-| A D | indietro e avanti di 10 secondi (solo PC) |
-| Pag↑ Pag↓ | episodio precedente e successivo (solo PC) |
-| F, F11, doppio clic | schermo intero, ricordato insieme al monitor (solo PC) |
-| Esc | esce dallo schermo intero, poi chiude |
+| ↑ ↓ | scroll through the series; during an episode, open the menu |
+| Enter | play, pause; hold to quit |
+| ← → | volume; in the menu, choose the episode |
+| M | mute; hold for subtitles, then press again for audio languages |
+| A D | back and forward 10 seconds (PC only) |
+| Page Up, Page Down | previous and next episode (PC only) |
+| F, F11, double click | full screen: next time it reopens the same way, on the same monitor. Press again to go back to a window (PC only) |
+| Esc | leave full screen, then quit; next time it still reopens in full screen |
 
-Dai sorgenti: `tv/minitv` avvia la versione TV, `MINITV_PC=1 tv/minitv` quella per PC. Entrambe accettano un'altra cartella come primo argomento.
+From source: `tv/minitv` starts the TV version, `MINITV_PC=1 tv/minitv` the PC one. Both accept a different folder as the first argument.
 
-## Le serie
+## Your series
 
-Una cartella per serie; il nome della cartella è quello che appare nel menu. Dentro possono esserci sottocartelle per stagione.
+One folder per series; the folder name is what appears in the menu. It can contain a subfolder for each season.
 
 ```
 ~/MiniTV/
@@ -62,153 +62,126 @@ Una cartella per serie; il nome della cartella è quello che appare nel menu. De
         └── 1x01.mkv
 ```
 
-Non serve rinominare i file: vengono riconosciute le forme più comuni (`S01E05`, `1x05`, `Episodio 5`, `- 05`) e l'episodio 2 viene prima del 10.
+There is no need to rename files: the most common patterns are recognised (`S01E05`, `1x05`, `Episodio 5`, `Episode 5`, `- 05`), and episode 2 comes before episode 10.
 
-### Link e canali in diretta
+### Links and live channels
 
-Al posto dei video, una cartella può contenere un file `.m3u` con un link per riga (`http`, `https`, `rtsp`, `rtmp`):
+Instead of videos, a folder can contain an `.m3u` file with one link per line (`http`, `https`, `rtsp`, `rtmp`):
 
 ```
 #EXTM3U
-#EXTINF:-1,Serie - S01E01 - Titolo
-http://server/serie/episodio1.mkv
-#EXTINF:-1,Serie - S01E02 - Titolo
-http://server/serie/episodio2.mkv
+#EXTINF:-1,Series - S01E01 - Title
+http://server/series/episode1.mkv
+#EXTINF:-1,Series - S01E02 - Title
+http://server/series/episode2.mkv
 ```
 
-- Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata. Per riprendere a metà, il server deve permettere di saltare avanti nel file, come fanno di solito NAS e Jellyfin.
-- **Ogni altro link**, compresi quelli `.ts`, è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
-- Un `.m3u` messo direttamente nella cartella principale prende il nome del file.
-- Nel menu appare l'ultimo fotogramma visto, salvato quando metti in pausa, apri il menu o spegni: il link non viene aperto. Se manca la corrente, o il programma viene chiuso dal sistema, può essere meno recente della posizione.
-- La posizione è legata al link: se cambia (nuovo server o nuova password), la serie riparte dal primo episodio.
-- I link possono contenere password: non condividere questi file.
+- A link to a **video file** (`.mkv`, `.mp4`...) is an episode: episodes play in the order they are written and the position is remembered. To resume midway, the server must support seeking within the file, as NAS devices and Jellyfin usually do.
+- **Any other link**, including `.ts` ones, is a live channel and becomes a menu entry, named after its `#EXTINF` line. If it is the only one in the folder, it takes the folder name.
+- An `.m3u` placed directly in the main folder takes the name of the file.
+- The menu shows the last frame you watched, saved when you pause, open the menu or turn the TV off: the link itself is not opened. After a power cut, or if the system closes the program, the frame may be older than the saved position.
+- The position is tied to the link: if it changes (new server or new password), the series restarts from the first episode.
+- Links may contain passwords: do not share these files.
 
-## Come funziona la TV
+## How the TV works
 
-- **Manopola serie:** gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
-- **Manopola volume:** gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli. Se l'episodio ha più lingue, premi ancora per scegliere l'audio.
-- **Scegliere un episodio:** nel menu gira la manopola volume, poi conferma con quella delle serie. Un episodio diverso parte dall'inizio.
-- La serie cambia solo su conferma. Se apri il menu durante un episodio e non tocchi niente per 15 secondi, l'episodio riprende.
-- A fine episodio parte il successivo; a fine serie si torna al menu.
-- Ogni serie ricorda episodio, minuto, sottotitoli e audio. La posizione è salvata ogni 10 secondi, quindi regge anche se manca la corrente.
-- Dopo una riaccensione, un cambio di serie o una pausa di oltre un minuto riparte 5 secondi prima.
-- Un file rovinato viene saltato. Se un link non risponde si torna al menu con un avviso.
-- Una diretta non ha barra né ripresa e continua dietro il menu; dopo una pausa di oltre 20 secondi riparte da adesso.
-- Le serie in 4:3 restano in 4:3, con le barre nere ai lati: l'immagine non viene mai stirata.
+- **Series knob:** turn to scroll, press to play or pause, hold to turn off.
+- **Volume knob:** turn to adjust, press to mute, hold to choose the subtitles. If the episode has several languages, press again to choose the audio.
+- **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
+- The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
+- When an episode ends the next one starts; at the end of a series you return to the menu.
+- Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
+- After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
+- A damaged file is skipped. If a link does not respond, you return to the menu with a message.
+- A live channel has no progress bar or resume and keeps playing behind the menu; after a pause of more than 20 seconds it jumps back to live.
+- 4:3 series stay in 4:3, with black bars at the sides: the picture is never stretched.
 
-Per provarla senza hardware apri `anteprima/index.html` in un browser.
+To try it without any hardware, open `anteprima/index.html` in a browser.
 
-## Convertire gli episodi
+## Converting episodes
 
-Serve solo per la Raspberry, per occupare meno spazio sulla microSD. Conviene farlo sul PC, prima di copiare. Richiede `ffmpeg`.
+Only needed for the Raspberry Pi, to save space on the microSD card. It is best done on the PC, before copying. Requires `ffmpeg`.
 
 ```bash
-conversione/converti.py ORIGINALI DESTINAZIONE           # converte ciò che manca
-conversione/converti.py ORIGINALI DESTINAZIONE --segui   # e resta in attesa di nuovi episodi
+conversione/converti.py SOURCE DESTINATION           # convert whatever is missing
+conversione/converti.py SOURCE DESTINATION --segui   # and keep waiting for new episodes
 ```
 
-Produce H.265 a 8 bit, al massimo 1024x600 (i video più piccoli non vengono ingranditi), audio AAC stereo, con tutte le lingue e i sottotitoli. Gli originali non vengono toccati. L'episodio di prova (24 minuti, 1080p) è passato da 762 a 157 MB: a quel peso su una scheda da 128 GB stanno circa 750 episodi.
+It produces 8-bit H.265 at up to 1024x600 (smaller videos are not enlarged) with AAC stereo audio, keeping all languages and subtitles. The originals are left untouched. The test episode (24 minutes, 1080p) went from 762 to 157 MB: at that size, a 128 GB card holds about 750 episodes.
 
 ## Hardware
 
-| Pezzo | Note |
+| Part | Notes |
 |---|---|
-| Raspberry Pi 4 | con alimentatore USB-C |
-| Waveshare 7inch DSI LCD **(C)**, 1024x600 | il case non è fatto per le altre versioni. Per il 5 pollici: Waveshare 5inch DSI LCD base, 800x480 |
-| 2 encoder rotativi KY-040 | con pulsante |
-| Amplificatore I2S MAX98357A | |
-| Cassa 20x40 mm, 4 ohm 3 W | spessore massimo 8 mm |
-| microSD | 128 GB bastano per circa 750 episodi convertiti |
-| Contrappesi adesivi per cerchioni | circa 400 g, per la stabilità |
-| 4 gommini adesivi da 10 mm | sotto il piede |
-| Prolunga USB-C da pannello | corta, con spinotto compatto ad angolo |
+| Raspberry Pi 4 | with a USB-C power supply |
+| Waveshare 7inch DSI LCD **(C)**, 1024x600 | the case is not made for the other versions. For the 5-inch: basic Waveshare 5inch DSI LCD, 800x480 |
+| 2 KY-040 rotary encoders | with push button |
+| MAX98357A I2S amplifier | |
+| 20x40 mm speaker, 4 ohm 3 W | 8 mm thick at most |
+| microSD card | 128 GB holds about 750 converted episodes |
+| Adhesive wheel balancing weights | about 400 g, for stability |
+| 4 adhesive rubber feet, 10 mm | under the stand |
+| USB-C panel-mount extension | short, with a compact right-angle plug |
 
-### Collegamenti previsti (non ancora provati)
+### Planned wiring (not tested yet)
 
-| Componente | Pin (numerazione BCM) | Alimentazione |
+| Component | Pins (BCM numbering) | Power |
 |---|---|---|
-| Encoder serie | CLK 17, DT 27, SW 3 | 3,3 V |
-| Encoder volume | CLK 22, DT 23, SW 24 | 3,3 V |
+| Series encoder | CLK 17, DT 27, SW 3 | 3.3 V |
+| Volume encoder | CLK 22, DT 23, SW 24 | 3.3 V |
 | MAX98357A | BCLK 18, LRC 19, DIN 21 | 5 V |
 
-Il pulsante della manopola serie è sul GPIO 3 perché quel pin può riaccendere la Raspberry spenta. **Con lo schermo da 7 pollici è in conflitto**: la configurazione ufficiale usa i GPIO 2 e 3 (I2C1) per lo schermo. Prima di collegarlo va scelto un altro pin, e un altro modo per riaccendere.
+The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi that has been shut down. **It conflicts with the 7-inch screen**: the official configuration uses GPIO 2 and 3 (I2C1) for the display. Another pin, and another way to turn it back on, must be chosen before wiring.
 
-## Case
+## Repository layout
 
-Modello parametrico in [build123d](https://github.com/gumyr/build123d), `case/case.py`. Senza piede e manopole misura circa 229 x 120 x 51 mm nella versione da 7 pollici e 160 x 89 x 50 mm in quella da 5. Lo schermo da 7 pollici segue il modello 3D ufficiale di Waveshare; il frontale copre la cornice nera del vetro e lascia vedere solo l'immagine. Si chiude a incastro, senza viti, con feritoie a 45° contro la polvere. Il piede è un basamento basso dai lati tondi, che non sporge dalla sagoma del case e ha sotto le sedi per quattro gommini adesivi da 10 mm.
-
-**Servono circa 400 g di pesi adesivi** sul fondo del guscio, dietro lo schermo: senza, premendo la manopola in alto la TV può ribaltarsi. Con i pesi regge circa 4 N, calcolati e non provati.
-
-```bash
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r case/requirements.txt
-.venv/bin/python case/case.py      # 7 pollici: STEP e STL in case/out/7
-.venv/bin/python case/case.py 5    # 5 pollici: in case/out/5
-```
-
-Lo script controlla da solo collisioni e spazi minimi di montaggio. Gli STL sono già orientati per la stampa; il materiale previsto è il PETG.
-
-**Prima di stampare tutto:**
-1. Misura con il calibro encoder, cassa e presa USB, e correggi i valori segnati PROVVISORIE in `case.py`.
-2. Stampa `prova_frontale`, `prova_chiusura_guscio` e `prova_chiusura_retro` per verificare schermo e incastri.
-3. Se il retro entra duro, aumenta `SNAP_FIT`.
-
-I file `segni_*` sono il riempimento facoltativo, in un secondo colore, delle tacche sulle manopole.
-
-A montaggio finito controlla la temperatura con `vcgencmd measure_temp`: sotto i 70 °C va bene, altrimenti servono più feritoie.
-
-## Struttura
-
-| Cartella | Contenuto |
+| Folder | Contents |
 |---|---|
-| `tv/` | programma: script Lua per mpv, avvio, test, AppImage |
-| `conversione/` | conversione degli episodi e test |
-| `case/` | modello 3D |
-| `anteprima/` | anteprima interattiva dell'interfaccia |
-| `PRODUCT.md` | scelte di prodotto |
+| `tv/` | the program: Lua script for mpv, launcher, tests, AppImage |
+| `conversione/` | episode conversion and its tests |
+| `anteprima/` | interactive preview of the interface |
+| `PRODUCT.md` | product decisions (in Italian) |
 
-## Sviluppo
+## Development
 
 ```bash
-python3 tv/test_minitv.py             # circa quattro minuti, richiede mpv e ffmpeg
+python3 tv/test_minitv.py             # about four minutes, requires mpv and ffmpeg
 python3 conversione/test_converti.py
 tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 ```
 
-## Da fare
+## To do
 
-- [ ] Collegare le manopole e tradurle nei comandi del programma
-- [ ] Audio I2S
-- [ ] Avvio automatico e spegnimento della Raspberry (serve Raspberry Pi OS basato su Debian 13: la 12 ha un mpv troppo vecchio)
-- [ ] Cartella di rete `MiniTV` per caricare gli episodi via Wi-Fi
-- [ ] Verificare fluidità e temperatura sulla Pi 4
-- [ ] Stampare e provare il case
+- [ ] Connect the knobs and map them to the program's commands
+- [ ] I2S audio
+- [ ] Automatic start and shutdown on the Raspberry Pi (needs a Raspberry Pi OS based on Debian 13: the mpv in Debian 12 is too old)
+- [ ] `MiniTV` network folder to load episodes over Wi-Fi
+- [ ] Check smoothness and temperature on the Pi 4
 
-### Versione 2
+### Case
 
-- [x] Schermo da 7 pollici: Waveshare 7inch DSI LCD (C)
-- [ ] Rendere il case più riconoscibile, con una forma tutta sua
-- [ ] Scegliere pin e riaccensione della manopola serie (GPIO 3 è occupato dallo schermo)
-- [ ] Case parametrico nelle quattro versioni:
+- [x] 7-inch screen: Waveshare 7inch DSI LCD (C)
+- [ ] Print and test the case
+- [ ] **Publish the 3D files** (parametric model, STEP and STL), only after they have been printed and tested
+- [ ] Give the case a more distinctive shape of its own
+- [ ] Choose the pin and wake-up method for the series knob (GPIO 3 is taken by the screen)
+- [ ] Four versions of the case:
 
 | | Raspberry Pi 4 | Raspberry Pi 5 |
 |---|---|---|
-| **5 pollici** | modellato, da stampare | da fare |
-| **7 pollici** | modellato, da stampare | da fare |
+| **5-inch** | designed, to be printed | to do |
+| **7-inch** | designed, to be printed | to do |
 
-- [ ] Per la Pi 5 verificare cavo DSI (connettore diverso), posizione delle porte, calore e alimentatore
-- [x] Conversione fino a 1024x600, per il 7 pollici
+- [ ] For the Pi 5, check the DSI cable (different connector), port positions, heat and power supply
 
-### Pubblicazione
+### Publishing
 
-- [ ] Guida completa: acquisti, stampa, montaggio, collegamenti, installazione
-- [ ] Elenco dei pezzi consigliati per ogni versione, con link Amazon
-- [ ] Foto delle versioni stampate e montate
-- [ ] Modelli su MakerWorld, **solo dopo averli stampati e provati**
-- [ ] Scegliere le licenze di codice e modelli
-- [ ] Controllare la cronologia (l'email dei commit diventa visibile) e rendere pubblica la repo
-- [ ] Una release per ogni versione
+- [ ] Complete guide: shopping, printing, assembly, wiring, installation
+- [ ] List of recommended parts for each version, with links
+- [ ] Photos of the printed and assembled versions
+- [ ] Models on MakerWorld, **only after they have been printed and tested**
+- [ ] Choose the licences for code and models
 
-## Crediti
+## Credits
 
-Il font è M PLUS Rounded 1c, con licenza SIL Open Font License (`tv/mpv/OFL.txt`). Nessun video è incluso.
+The font is M PLUS Rounded 1c, under the SIL Open Font License (`tv/mpv/OFL.txt`). No videos are included.

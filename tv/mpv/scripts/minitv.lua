@@ -381,7 +381,8 @@ local function seek(secs)
     seek_t = 2
 end
 
--- Lo schermo intero riguarda il monitor dove si trova la finestra, e viene ricordato per la volta dopo.
+-- Lo schermo intero riguarda il monitor dove si trova la finestra, e viene ricordato per la volta dopo:
+-- lo rimette il file di avvio, perché da qui, mentre la finestra si apre, mpv può sbagliare monitor.
 local function full_screen()
     local on = not mp.get_property_bool("fullscreen")
     if on then mp.set_property("fs-screen-name", "") end
@@ -741,7 +742,8 @@ if PC then
     for _, k in ipairs { "d", "D" } do bind(k, "avanti-" .. k, function() seek(10) end) end
     for _, k in ipairs { "f", "F", "F11", "MBTN_LEFT_DBL" } do bind(k, "schermo-intero-" .. k, full_screen, true) end
     bind("ESC", "esci", function()
-        if mp.get_property_bool("fullscreen") then full_screen() else quit() end
+        -- Il monitor resta ricordato: lo dimentica solo F
+        if mp.get_property_bool("fullscreen") then mp.set_property_bool("fullscreen", false) else quit() end
     end, true)
     bind("PGUP", "episodio-prima", function() skip(-1) end, true)
     bind("PGDWN", "episodio-dopo", function() skip(1) end, true)
@@ -795,10 +797,6 @@ mp.register_event("shutdown", function() remember() save_state() end)
 load_state()
 mp.set_property_number("volume", saved.volume or 50)
 resize()
-if PC and saved.monitor then
-    mp.set_property("fs-screen-name", saved.monitor)
-    mp.set_property_bool("fullscreen", true)
-end
 scan()
 sel = index_of(saved.ultima) or 1
 if #shows > 0 then preview:resume() end

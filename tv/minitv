@@ -17,4 +17,8 @@ umask 077     # lo stato può contenere link con password
 MINITV_STATO=${MINITV_STATO:-${XDG_STATE_HOME:-$HOME/.local/state}/minitv/stato.json}
 mkdir -p "$(dirname "$MINITV_STATO")" || exit 1
 export MINITV_SERIE MINITV_STATO
+# Lo schermo intero dell'ultima volta, sullo stesso monitor
+monitor=
+[ -z "$MINITV_PC" ] || [ ! -f "$MINITV_STATO" ] || monitor=$(sed -n 's/.*"monitor": *"\([^"\]*\)".*/\1/p' "$MINITV_STATO")
+[ -z "$monitor" ] || set -- --fs-screen-name="$monitor" --fs "$@"
 exec mpv --config-dir="$qui/mpv" "$@"

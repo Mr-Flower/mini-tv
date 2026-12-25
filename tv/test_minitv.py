@@ -272,7 +272,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not tv.get("fullscreen"), "Esc esce prima dallo schermo intero"
     tv.tap("PGDWN", 1)
     tv.close()
+    s = json.loads(tv.state.read_text())
+    tv.state.write_text(json.dumps({**s, "monitor": "DP-1"}, separators=(",", ":")))
     tv = Tv(tmp, **pc)
+    assert tv.get("fullscreen") and tv.get("fs-screen-name") == "DP-1", "si riapre a schermo intero sullo stesso monitor"
+    tv.tap("ESC")
+    assert not tv.get("fullscreen")
+    tv.tap("ESC")
+    tv.p.wait(timeout=5)
+    tv.close()
+    assert json.loads(tv.state.read_text())["monitor"] == "DP-1", "uscire con Esc non fa dimenticare il monitor"
+    tv = Tv(tmp, **pc)
+    tv.tap("f")
     tv.tap("ENTER", 1)
     assert tv.file() == "Serie - S01E02.mkv", "dopo un primo avvio vuoto la posizione si salva"
     # Un episodio arrivato mentre si guarda l'ultimo va in fila; uno illeggibile non fa perdere il posto.

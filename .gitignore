@@ -7,7 +7,8 @@ anteprima/assets/prova/
 *.avi
 # Generati
 .venv/
-case/out/
+# I file 3D restano fuori dalla repo finché il case non è stampato e provato
+case/
 __pycache__/
 *.AppImage
 .impeccable/

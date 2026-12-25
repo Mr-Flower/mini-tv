@@ -8,6 +8,7 @@ local assdraw = require "mp.assdraw"
 local ROOT = os.getenv("MINITV_SERIE") or ""
 local PC = os.getenv("MINITV_PC")       -- versione per PC: avanti e indietro, schermo intero
 local STATE = os.getenv("MINITV_STATO") or "stato.json"
+local PHOTOS = STATE:match("^(.*/)") or ""     -- l'ultimo fotogramma delle serie da link sta accanto allo stato
 
 local VIDEO = {}
 for e in ("mkv mp4 avi m4v mov webm ts m2ts mpg mpeg wmv flv ogm"):gmatch("%S+") do VIDEO[e] = true end
@@ -20,16 +21,18 @@ local NONE = "Nessuno"
 
 local MENU_BACK, MENU_WARN = 15, 5      -- secondi senza tocchi prima di tornare all'episodio
 local HOLD, HOLD_OFF = 0.4, 2           -- pressione lunga, e durata che spegne
+local BACK, LONG_PAUSE = 5, 60          -- secondi ripetuti alla ripresa, dopo una pausa almeno così lunga
 
 local shows = {}                        -- { name =, dir =, eps = { percorsi relativi o link }, titles = { [link] = titolo }, live = }
-local saved = { serie = {} }            -- posizione, durata e sottotitoli di ogni serie
+local saved = { serie = {} }            -- posizione, durata, sottotitoli e audio di ogni serie
 local mode = "menu"                     -- menu, play, pause, off
 local at, sel = nil, 1                  -- serie in riproduzione (nome) e riga scelta nel menu
+local pick                              -- episodio scelto nel menu ma non ancora confermato
 local from_play = false                 -- il menu è stato aperto durante un episodio
 local loaded, ready = nil, false        -- file caricato, e se la sua posizione è affidabile
 local note, toast = nil, nil
 local vol_t, toast_t, sub_t, idle_t, off_t, seek_t = 0, 0, 0, 0, 0, 0
-local subs, sub_at = {}, 1
+local kind, subs, sub_at = "sub", {}, 1      -- elenco aperto: "sub" (sottotitoli) o "audio"
 local serie_down, was_paused, vol_down, vol_long    -- istante di pressione delle due manopole
 local slide = 0
 local cut_path, cut_t                   -- dove si è interrotto l'ultimo link
@@ -209,6 +212,7 @@ local function scan()
         end
     end
     table.sort(shows, function(a, b) return natural(a.name, b.name) end)
+    if not index_of(chosen) then pick = nil end
     sel = index_of(chosen) or math.max(1, math.min(sel, #shows))
 end
 
@@ -231,30 +235,50 @@ local function current(x)
     return 1, 0
 end
 
+-- Episodio mostrato nel menu: quello scelto girando la manopola del volume, o quello a cui è arrivata la serie.
+local function shown(x)
+    local i, t = current(x)
+    for n, e in ipairs(x.eps) do if e == pick and n ~= i then return n, 0 end end
+    return i, t
+end
+
 local function playing() return at and shows[index_of(at) or 0] end
 
 -- Riproduzione --------------------------------------------------------------------------------------
 
-local function open(x, paused)
-    local i, t = current(x)
+local function open(x, paused, back)
+    local i, t = shown(x)
+    t = math.max(0, t - (back or 0))
     local path = is_link(x.eps[i]) and x.eps[i] or x.dir .. "/" .. x.eps[i]
-    if path ~= loaded then
+    if path ~= loaded or back and not ready then
         loaded, ready, opened_t = path, false, mp.get_time()
+        sub_t = 0       -- l'elenco delle tracce era dell'altro file
         mp.set_property("start", t > 0 and tostring(t) or "none")   -- una diretta parte da adesso, non da zero
         mp.set_property("sid", "auto")
+        mp.set_property("aid", "auto")
         mp.commandv("loadfile", path)
+    elseif back then
+        mp.commandv("seek", t, "absolute+exact")
     end
     mp.set_property_bool("pause", paused)
 end
 
+local function photo(x) return PHOTOS .. x.name .. ".jpg" end
+
 local preview = mp.add_timeout(0.25, function()
     local x = shows[sel]
     if mode ~= "menu" or not x then return end
-    local e = x.eps[(current(x))]
+    local i, t = shown(x)
+    local e = x.eps[i]
     if not is_link(e) then return open(x, true) end
-    -- Un link è lento ad aprirsi: niente anteprima, a meno che sia quello già aperto.
-    if e ~= loaded then
-        loaded, ready = nil, false
+    if e == loaded then return end
+    -- Un link è lento ad aprirsi: al suo posto si mostra il fotogramma salvato, se è di questo episodio.
+    loaded, ready = nil, false
+    if t > 0 and memory(x).foto == e and utils.file_info(photo(x)) then
+        mp.set_property("start", "none")
+        mp.set_property_bool("pause", true)
+        mp.commandv("loadfile", photo(x))
+    else
         mp.commandv("stop")
     end
 end, true)
@@ -263,13 +287,23 @@ local function remember()
     local x = playing()
     if not x or x.live or not ready or (mode ~= "play" and mode ~= "pause") then return end
     local m, t = memory(x), mp.get_property_number("time-pos")
-    if t then m.file, m.t, m.dur = x.eps[(current(x))], t, mp.get_property_number("duration") end
+    if not t then return end
+    m.file, m.t, m.dur = x.eps[(current(x))], t, mp.get_property_number("duration")
+    return x, m
+end
+
+-- Quando si smette di guardare: posizione e, per i link, il fotogramma da mostrare nel menu.
+local function store()
+    local x, m = remember()
+    if x and is_link(m.file) then
+        m.foto = mp.commandv("screenshot-to-file", photo(x), "video") and m.file or nil
+    end
+    save_state()
 end
 
 local function open_menu()
-    remember()
-    save_state()
-    from_play, note, sub_t, idle_t = mode == "play", nil, 0, 0
+    store()
+    from_play, note, pick, sub_t, idle_t = mode == "play", nil, nil, 0, 0
     mode = "menu"
     local x = playing()
     if not (x and x.live) then mp.set_property_bool("pause", true) end   -- una diretta va avanti dietro il menu
@@ -279,14 +313,15 @@ local function open_menu()
 end
 
 local function play(x)
-    at, saved.ultima, mode, note = x.name, x.name, "play", nil
+    local away = at ~= x.name or paused_t and mp.get_time() - paused_t > LONG_PAUSE
+    at, saved.ultima, mode, note, pick = x.name, x.name, "play", nil, nil
     preview:kill()
     if x.live and paused_t and mp.get_time() - paused_t > 20 then loaded = nil end     -- riparte da adesso
     paused_t = nil
     local m = memory(x)
     local i, t = current(x)
     m.file, m.t = x.eps[i], t
-    open(x, false)
+    open(x, false, away and not x.live and t > 0 and BACK or nil)
 end
 
 -- Passa all'episodio dopo; a fine serie riparte dal primo e torna al menu.
@@ -372,13 +407,17 @@ local function skip(d)
     toast, toast_t = label .. ", " .. (title or x.name), 4
 end
 
--- Sottotitoli -----------------------------------------------------------------------------------------
+-- Sottotitoli e audio ----------------------------------------------------------------------------------
 
-local function sub_tracks()
-    local list, seen = { { name = NONE, id = "no" } }, {}
+local PROP = { sub = "sid", audio = "aid" }
+
+local function tracks(what)
+    local list, seen = what == "sub" and { { name = NONE, id = "no" } } or {}, {}
     for _, t in ipairs(mp.get_property_native("track-list") or {}) do
-        if t.type == "sub" then
-            local name = t.title or LANG[t.lang or ""] or t.lang or "Traccia"
+        if t.type == what then
+            local lang = LANG[t.lang or ""]
+            -- Il titolo di una traccia audio di solito dice il formato ("AC3 5.1"), non la lingua.
+            local name = what == "audio" and lang or t.title or lang or t.lang or "Traccia"
             seen[name] = (seen[name] or 0) + 1
             if seen[name] > 1 then name = name .. " " .. seen[name] end
             list[#list + 1] = { name = name, id = t.id, on = t.selected }
@@ -390,13 +429,15 @@ end
 -- La scelta fatta per una serie vale per tutti i suoi episodi; altrimenti decide il file.
 mp.register_event("file-loaded", function()
     local x = mode == "menu" and shows[sel] or playing()
-    local want = x and memory(x).sub
-    if not want then return end
-    for _, s in ipairs(sub_tracks()) do if s.name == want then mp.set_property("sid", s.id) end end
+    if not x then return end
+    for what, prop in pairs(PROP) do
+        local want = memory(x)[what]
+        for _, s in ipairs(want and tracks(what) or {}) do if s.name == want then mp.set_property(prop, s.id) end end
+    end
 end)
 
-local function open_subs()
-    subs, sub_at = sub_tracks(), 1
+local function open_tracks(what)
+    kind, subs, sub_at = what, tracks(what), 1
     for i, s in ipairs(subs) do if s.on then sub_at = i end end
     sub_t, vol_t, toast_t = 6, 0, 0
 end
@@ -404,9 +445,9 @@ end
 local function turn_subs(d)
     sub_at = (sub_at - 1 + d) % #subs + 1
     sub_t = 6
-    mp.set_property("sid", subs[sub_at].id)
+    mp.set_property(PROP[kind], subs[sub_at].id)
     local x = playing()
-    if x then memory(x).sub = subs[sub_at].name end
+    if x then memory(x)[kind] = subs[sub_at].name end
 end
 
 -- Disegno -----------------------------------------------------------------------------------------------
@@ -501,15 +542,15 @@ end
 local function draw_menu(out)
     for _, v in ipairs(VEIL) do out[#out + 1] = v end
     local x = shows[sel]
-    local i, t = current(x)
-    local m, label = memory(x), episode(x, i)
-    local info = "Inizia da " .. label
+    local i, t = shown(x)
+    local m, label, title = memory(x), episode(x, i)
+    local info = "Inizia da " .. label .. (pick and title and ", " .. title or "")
     if x.live then info = "In diretta" end
     if t > 5 and m.dur then info = ("Riprendi %s, mancano %d min"):format(label, math.max(1, math.ceil((m.dur - t) / 60))) end
     local left = math.ceil(MENU_BACK - idle_t)
     draw_list(out, shows, sel, note or info, not x.live and (m.dur and t / m.dur or 0) or nil,
         from_play and playing() and left <= MENU_WARN and "Torno all'episodio tra " .. left
-        or PC and "Invio per avviare, F per lo schermo intero" or "Gira per scorrere, premi per avviare")
+        or PC and "Invio avvia, ← → cambia episodio, F schermo intero" or "In alto le serie, in basso gli episodi, premi per avviare")
 end
 
 local function draw_pause(out)
@@ -536,7 +577,8 @@ local function draw_subs(out)
     local rows = math.min(#subs, 5)
     local first = math.max(1, math.min(sub_at - 2, #subs - rows + 1))
     panel(out, 24, 24, 380, 28 + 48 * (rows + 1))
-    out[#out + 1] = text("Sottotitoli", 52, 62, 27, true)
+    out[#out + 1] = text(kind == "sub" and "Sottotitoli" or "Audio", 52, 62, 27, true)
+    if kind == "sub" and #tracks("audio") > 1 then out[#out + 1] = text("Premi: audio", 384, 62, 21, false, SOFT, 6) end
     for r = 1, rows do
         local i, y = first + r - 1, 62 + 48 * r
         if i == sub_at then out[#out + 1] = rect(36, y - 24, 356, 48, 10, WHITE, 0.2) end
@@ -609,6 +651,7 @@ local function turn(d)
         if i ~= sel then
             slide = d * 40 glide:resume()
             preview:kill() preview:resume()
+            pick = nil
         end
         sel, note = i, nil
     end
@@ -616,15 +659,25 @@ local function turn(d)
     draw()
 end
 
+-- Nel menu la manopola del volume sceglie l'episodio, che cambia solo su conferma.
+local function choose(x, d)
+    local i = math.max(1, math.min(#x.eps, shown(x) + d))
+    pick, note, idle_t = x.eps[i], nil, 0
+    preview:kill() preview:resume()
+end
+
 local function press()
     if sub_t > 0 then sub_t = 0
     elseif mode == "menu" then
-        if shows[sel] then play(shows[sel]) end
+        local x = shows[sel]
+        if not x then return end
+        local m, e = memory(x), x.eps[(shown(x))]
+        if pick and e ~= m.file then m.file, m.t, m.dur = e, 0, nil end
+        play(x)
     elseif mode == "play" then
         mode, paused_t = "pause", mp.get_time()
         mp.set_property_bool("pause", true)
-        remember()
-        save_state()
+        store()
     elseif mode == "pause" then
         local x = playing()
         if x then play(x) else open_menu() end
@@ -635,7 +688,10 @@ end
 local function volume(d)
     if mode == "off" then return end
     if sub_t > 0 then
-        if d == 0 then sub_t = 0 save_state() else turn_subs(d) end
+        if d ~= 0 then turn_subs(d)
+        elseif kind == "sub" and #tracks("audio") > 1 then open_tracks("audio")
+        else sub_t = 0 save_state() end
+    elseif d ~= 0 and mode == "menu" and shows[sel] and not shows[sel].live then choose(shows[sel], d)
     else
         if d == 0 then mp.commandv("cycle", "mute")
         else
@@ -646,6 +702,9 @@ local function volume(d)
     end
     draw()
 end
+
+local function quit() store() mp.command("quit") end
+mp.add_forced_key_binding("CLOSE_WIN", "chiudi", quit)
 
 local function bind(k, name, fn, once) mp.add_forced_key_binding(k, name, fn, { repeatable = not once }) end
 bind("UP", "serie-su", function() turn(-1) end)
@@ -682,10 +741,12 @@ if PC then
     for _, k in ipairs { "d", "D" } do bind(k, "avanti-" .. k, function() seek(10) end) end
     for _, k in ipairs { "f", "F", "F11", "MBTN_LEFT_DBL" } do bind(k, "schermo-intero-" .. k, full_screen, true) end
     bind("ESC", "esci", function()
-        if mp.get_property_bool("fullscreen") then full_screen() else mp.command("quit") end
+        if mp.get_property_bool("fullscreen") then full_screen() else quit() end
     end, true)
     bind("PGUP", "episodio-prima", function() skip(-1) end, true)
     bind("PGDWN", "episodio-dopo", function() skip(1) end, true)
+else
+    bind("ESC", "esci", quit, true)
 end
 
 local before, saved_at, scanned_at = mp.get_time(), 0, 0
@@ -696,13 +757,13 @@ mp.add_periodic_timer(0.05, function()
     vol_t, toast_t, sub_t, seek_t = vol_t - dt, toast_t - dt, sub_t - dt, seek_t - dt
     if vol_down and not vol_long and now - vol_down > 0.5 then
         vol_long = true
-        if mode == "play" or mode == "pause" then open_subs() end
+        if mode == "play" or mode == "pause" then open_tracks("sub") end
     end
     if serie_down and now - serie_down > HOLD then
         remember()
         mp.set_property_bool("pause", true)
         if now - serie_down >= HOLD_OFF then
-            save_state()
+            store()
             serie_down, mode, off_t = nil, "off", 0
         end
     end

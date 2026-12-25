@@ -92,12 +92,13 @@ def serve(folder):
     return server
 
 
-def clip(path, secs=30):
+def clip(path, secs=30, audio=("und",)):
     path.parent.mkdir(parents=True, exist_ok=True)
     srt = path.with_suffix(".tmp")
     srt.write_text(f"1\n00:00:00,000 --> 00:{secs // 60:02}:{secs % 60:02},000\nCiao\n")
+    voices = [a for i, lang in enumerate(audio) for a in ("-map", "1", f"-metadata:s:a:{i}", f"language={lang}")]
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=10:d={secs}", "-f", "lavfi", "-i", f"sine=d={secs}",
-                    "-f", "srt", "-i", srt, "-f", "srt", "-i", srt, "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-metadata:s:s:0", "title=Cartelli", "-metadata:s:s:1",
+                    "-f", "srt", "-i", srt, "-f", "srt", "-i", srt, "-map", "0", *voices, "-map", "2", "-map", "3", "-metadata:s:s:0", "title=Cartelli", "-metadata:s:s:1",
                     "language=ita", "-disposition:s:0", "default", "-c:v", "libx264", "-preset", "ultrafast", path], check=True)
     srt.unlink()
 
@@ -162,7 +163,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv = Tv(tmp, serie)
     assert tv.file() == "Anime - S01E02 - Secondo.mkv" and tv.get("time-pos") > 11.5
     tv.tap("ENTER")
-    assert tv.get("current-tracks/sub/lang") == "ita"
+    assert tv.get("current-tracks/sub/lang") == "ita" and 6.5 < tv.get("time-pos") < 10, "dopo una riaccensione ripete 5 secondi"
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
     assert tv.file() == "Anime - S01E10 - Decimo.mkv" and tv.get("current-tracks/sub/lang") == "ita"
@@ -177,6 +178,58 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("ENTER", 1)
     assert tv.file() == "02.mkv" and not tv.get("pause"), tv.file()
     tv.close()
+
+    # Nel menu la manopola del volume sceglie l'episodio, che cambia solo su conferma. L'audio scelto vale per tutta la serie.
+    scelta = Path(tmp, "scelta")
+    for n in (1, 2, 3):
+        clip(scelta / "Due" / f"0{n}.mkv", audio=("ita", "jpn"))
+    clip(scelta / "Due" / "04.mkv")
+    clip(scelta / "Una" / "02.mkv")
+    (Path(tmp) / "stato.json").unlink()
+    tv = Tv(tmp, scelta)
+    v = tv.get("volume")
+    tv.tap("LEFT", 1)
+    assert tv.file() == "01.mkv", "prima del primo non c'è niente"
+    tv.tap("RIGHT")
+    tv.tap("RIGHT", 1)
+    assert tv.file() == "03.mkv" and tv.get("pause") and tv.get("volume") == v
+    tv.tap("LEFT", 1)
+    tv.tap("ENTER", 1)
+    assert tv.file() == "02.mkv" and not tv.get("pause")
+    tv.hold("m", 0.8)
+    tv.tap("m")
+    assert tv.get("current-tracks/audio/lang") == "ita"
+    tv.tap("RIGHT")
+    assert tv.get("current-tracks/audio/lang") == "jpn" and tv.get("volume") == v
+    tv.tap("m")
+    assert not tv.get("mute")
+    tv.cmd("set_property", "time-pos", 12)
+    time.sleep(0.5)
+    tv.tap("DOWN")
+    tv.tap("RIGHT", 1)
+    assert tv.file() == "03.mkv" and tv.get("current-tracks/audio/lang") == "jpn"
+    tv.tap("DOWN", 1)
+    assert tv.file() == "02.mkv" and tv.get("path").endswith("Una/02.mkv")
+    tv.tap("UP", 1)
+    assert tv.get("path").endswith("Due/02.mkv") and tv.get("time-pos") >= 12, "senza conferma resta l'episodio di prima"
+    tv.tap("RIGHT", 1)
+    time.sleep(15)
+    assert tv.file() == "02.mkv" and tv.get("time-pos") >= 12 and not tv.get("pause"), "torna all'episodio che si guardava"
+    tv.tap("DOWN")
+    tv.tap("RIGHT")
+    tv.tap("UP", 1)
+    tv.tap("ENTER", 1)
+    assert tv.file() == "03.mkv", "al bordo dell'elenco l'episodio scelto resta"
+    tv.hold("m", 0.8)
+    tv.tap("m")
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(2.5)
+    tv.tap("RIGHT")
+    assert tv.file() == "04.mkv" and tv.get("current-tracks/audio/id") == 1, "al cambio di episodio il pannello si chiude"
+    tv.tap("ESC")
+    tv.p.wait(timeout=5)
+    tv.close()
+    (Path(tmp) / "stato.json").unlink()
 
     empty = Path(tmp, "vuota")
     empty.mkdir()
@@ -299,12 +352,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert tv.file() == "64432.mkv", "gli episodi dell'elenco vanno in fila: " + tv.file()
         tv.cmd("set_property", "time-pos", 11)
         time.sleep(1)
+        tv.tap("ESC")
+        tv.p.wait(timeout=5)
         tv.close()
         s = json.loads(tv.state.read_text())["serie"]
         assert s["Canale"].get("dur") is None, s
         tv = Tv(tmp, liste, **pc)
+        assert tv.file() == "Serie.jpg" and tv.get("width") == 320, "nel menu c'è l'ultimo fotogramma, senza aprire il link"
+        time.sleep(1.5)
+        assert tv.file() == "Serie.jpg", "il fotogramma resta fermo"
+        tv.tap("LEFT", 1)
+        assert tv.get("path") is None, "il fotogramma è di un altro episodio"
+        tv.tap("RIGHT", 1)
+        assert tv.file() == "Serie.jpg"
         tv.tap("ENTER", 1.5)
-        assert tv.file() == "64432.mkv" and 11 <= tv.get("time-pos") < 16, "riprende dallo stesso episodio e minuto"
+        assert tv.file() == "64432.mkv" and 6 <= tv.get("time-pos") < 11, "riprende dallo stesso episodio, 5 secondi prima"
         tv.tap("DOWN", 0.6)
         tv.tap("DOWN", 0.6)
         tv.tap("ENTER", 2)
@@ -334,7 +396,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert m["file"].endswith("tagliato.mkv") and m["t"] > 10, m
     # Due volte nello stesso punto: la durata dichiarata è sbagliata, si va avanti.
     tv = Tv(tmp, rete, **pc)
-    tv.tap("ENTER", 4)
+    tv.tap("ENTER", 9)      # riparte 5 secondi prima
     tv.tap("ENTER", 4)
     assert tv.file() == "64432.mkv", tv.file()
     tv.close()

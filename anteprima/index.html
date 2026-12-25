@@ -56,6 +56,7 @@ b, h1, h2 { font-weight: 800; }
 
 #subs { top: 24px; right: auto; width: 380px; padding: 14px 12px; font-size: 27px; line-height: 48px; }
 #subs.hide { translate: 0 -12px; } #subs b, #subList div { display: block; padding: 0 16px; }
+#subs small { float: right; font-size: 21px; font-weight: 500; color: var(--soft); }
 #subList .on { background: rgb(255 255 255 / .2); border-radius: 10px; font-weight: 800; }
 
 #menu { inset: 0; background: linear-gradient(90deg, rgb(13 21 23 / .62) 0 52%, rgb(13 21 23 / .2)); }
@@ -90,7 +91,7 @@ b, h1, h2 { font-weight: 800; }
     <canvas id="video" width="800" height="480"></canvas>
     <video id="ep" src="assets/prova/episodio.mp4" preload="auto" playsinline></video>
     <p class="sub" id="sub"></p>
-    <div class="panel hide" id="subs"><b>Sottotitoli</b><div id="subList"></div></div>
+    <div class="panel hide" id="subs"><b><span id="subName"></span><small id="subMore">Premi: audio</small></b><div id="subList"></div></div>
     <div class="panel hide" id="next"><span class="bold" id="nextText"></span></div>
     <div class="panel hide" id="volume"><b id="volName">Volume</b><div class="track"><i id="volBar"></i></div><b class="num" id="volNum"></b></div>
     <div class="panel hide" id="pause">
@@ -113,7 +114,7 @@ b, h1, h2 { font-weight: 800; }
 
 <div class="guide">
   <section><h1>Manopola serie, in alto</h1><p>Rotella o <kbd>↑</kbd> <kbd>↓</kbd> per scorrere. Clic o <kbd>Invio</kbd> per avviare e mettere in pausa. Tieni premuto per spegnere.</p></section>
-  <section><h2>Manopola volume, in basso</h2><p>Rotella o <kbd>←</kbd> <kbd>→</kbd> per regolare. Clic o <kbd>M</kbd> per il muto. Tieni premuto per i sottotitoli.</p></section>
+  <section><h2>Manopola volume, in basso</h2><p>Rotella o <kbd>←</kbd> <kbd>→</kbd> per regolare. Clic o <kbd>M</kbd> per il muto. Tieni premuto per i sottotitoli, premi ancora per l'audio. Nel menu sceglie l'episodio.</p></section>
   <section><h2>Vai a una schermata</h2><div class="states" id="states"></div></section>
 </div>
 
@@ -134,8 +135,9 @@ const demo = [
 ];
 let shows = demo, at = 0, sel = 0, mode = "menu", from = false, vol = 45, mute = false;
 let volT = 0, nextT = 0, idle = 0, hold = 0, holding = false, offP = 0, note = "", shift = 0;
+let pick = 0, audio = false, audioAt = 0;     // episodio scelto nel menu, elenco dell'audio aperto, lingua
 let subT = 0, subAt = 1, volHold = 0, volLong = false;
-const SUBS = ["Nessuno", "Cartelli", "Italiano", "Inglese"], ep = $("ep");
+const SUBS = ["Nessuno", "Cartelli", "Italiano", "Inglese"], AUDIO = ["Italiano", "Giapponese"], ep = $("ep");
 try { const m = JSON.parse(localStorage.minitv); demo[0].t = m.t; vol = m.vol; subAt = m.sub; } catch {}
 const remember = () => { try { localStorage.minitv = JSON.stringify({ t: demo[0].t, vol, sub: subAt }); } catch {} };
 const cur = () => shows[at], label = x => "S" + pad(x.s) + "E" + pad(x.e);
@@ -176,12 +178,14 @@ function subText(x) {
 
 function draw() {
   const menu = mode === "menu" && shows.length, x = shows.length ? shows[menu ? sel : at] : null;
-  if (x && !x.real) scene(x, x.t);
+  const other = menu && pick && pick !== x.e;
+  if (x && !x.real) scene(x, other ? 0 : x.t);
   sync(x);
   if (x) $("sub").textContent = subText(x);
   const subs = subT > 0 && (mode === "play" || mode === "pause");
   panel("subs", subs);
-  if (subs) $("subList").replaceChildren(...SUBS.map((n, i) => { const r = document.createElement("div"); r.textContent = n; r.className = i === subAt ? "on" : ""; return r; }));
+  if (subs) { $("subName").textContent = audio ? "Audio" : "Sottotitoli"; show("subMore", !audio); }
+  if (subs) $("subList").replaceChildren(...(audio ? AUDIO : SUBS).map((n, i) => { const r = document.createElement("div"); r.textContent = n; r.className = i === (audio ? audioAt : subAt) ? "on" : ""; return r; }));
   show("menu", menu); show("empty", mode === "menu" && !shows.length);
   show("off", mode === "off" || (holding && hold > .4)); show("dark", mode === "dark");
   show("sub", mode === "play" || mode === "pause");
@@ -191,10 +195,10 @@ function draw() {
   if (mode === "pause") { $("pTitle").textContent = x.title || x.name; $("pEp").textContent = label(x); bar("pBar", x.t / x.len); $("pNow").textContent = clock(x.t); $("pLeft").textContent = "-" + clock(x.len - x.t); }
   if (menu) {
     fitTitle($("sTitle"), x.name);
-    $("sInfo").textContent = note || (x.t ? "Riprendi " + label(x) + ", mancano " + Math.ceil((x.len - x.t) / 60) + " min" : "Inizia da " + label(x));
-    bar("sBar", x.t / x.len);
+    $("sInfo").textContent = note || (other ? "Inizia da " + label({ s: x.s, e: pick }) : x.t ? "Riprendi " + label(x) + ", mancano " + Math.ceil((x.len - x.t) / 60) + " min" : "Inizia da " + label(x));
+    bar("sBar", other ? 0 : x.t / x.len);
     const left = Math.ceil(15 - idle);
-    $("hintText").textContent = from && left <= 5 ? "Torno all'episodio tra " + left : "Gira per scorrere, premi per avviare";
+    $("hintText").textContent = from && left <= 5 ? "Torno all'episodio tra " + left : "In alto le serie, in basso gli episodi, premi per avviare";
     $("pos").textContent = sel + 1 + " di " + shows.length;
     const n = shows.length, ring = n >= 5, rows = [];
     for (const [d, y] of [[-2, 18], [-1, 80], [1, 288], [2, 350]]) { const i = sel + d; if (ring || (i >= 0 && i < n)) rows.push([shows[(i + n) % n].name, y]); }
@@ -204,29 +208,34 @@ function draw() {
   if (mode === "off") { $("offTitle").textContent = "Spengo la TV"; $("offText").textContent = "La posizione è salvata. Per riaccendere premi la manopola serie."; bar("offBar", 1); }
   else if (holding) { $("offTitle").textContent = "Continua a tenere premuto"; $("offText").textContent = "La TV si spegne quando la barra è piena. Lascia per annullare."; bar("offBar", (hold - .4) / 1.6); }
 }
-function openMenu() { subT = 0; from = mode === "play"; mode = "menu"; sel = at; idle = 0; note = ""; }
+function openMenu() { subT = 0; from = mode === "play"; mode = "menu"; sel = at; idle = 0; note = ""; pick = 0; }
 function turn(d) {
   if (mode === "off" || mode === "dark" || !shows.length) return;
   if (mode !== "menu") openMenu();
-  else { const n = shows.length, i = n >= 5 ? (sel + d + n) % n : Math.max(0, Math.min(n - 1, sel + d)); if (i !== sel) shift = d * 40; sel = i; idle = 0; note = ""; }
+  else { const n = shows.length, i = n >= 5 ? (sel + d + n) % n : Math.max(0, Math.min(n - 1, sel + d)); if (i !== sel) { shift = d * 40; pick = 0; } sel = i; idle = 0; note = ""; }
   draw();
 }
 function press() {
   if (subT > 0 && mode !== "menu") { subT = 0; return draw(); }
   if (mode === "dark") { mode = "menu"; sel = at; from = false; note = ""; }
-  else if (mode === "menu" && shows.length) { at = sel; mode = "play"; note = ""; }
+  else if (mode === "menu" && shows.length) { at = sel; const x = cur(); if (pick && pick !== x.e) { x.e = pick; x.t = 0; } pick = 0; mode = "play"; note = ""; }
   else if (mode === "play") mode = "pause"; else if (mode === "pause") mode = "play";
   draw();
 }
 function volume(d) {
   if (mode === "off" || mode === "dark") return;
-  if (subT > 0) { if (d) { subAt = (subAt + d + SUBS.length) % SUBS.length; subT = 6; } else subT = 0; remember(); return draw(); }
+  if (subT > 0) {
+    if (!d) { if (audio) subT = 0; else { audio = true; subT = 6; } }
+    else { if (audio) audioAt = (audioAt + d + AUDIO.length) % AUDIO.length; else subAt = (subAt + d + SUBS.length) % SUBS.length; subT = 6; }
+    remember(); return draw();
+  }
+  if (d && mode === "menu" && shows.length) { const x = shows[sel]; pick = Math.max(1, Math.min(x.of, (pick || x.e) + d)); idle = 0; note = ""; return draw(); }
   if (d) { mute = false; vol = Math.max(0, Math.min(100, vol + d * 5)); } else mute = !mute; volT = 2; remember(); draw();
 }
 // Volume tenuto premuto: elenco dei sottotitoli.
 function holdVol(on) {
   clearTimeout(volHold);
-  if (on) { volLong = false; volHold = setTimeout(() => { if (mode === "play" || mode === "pause") { volLong = true; volT = 0; subT = 6; draw(); } }, 500); }
+  if (on) { volLong = false; volHold = setTimeout(() => { if (mode === "play" || mode === "pause") { volLong = true; volT = 0; subT = 6; audio = false; draw(); } }, 500); }
   return volLong;
 }
 function ended() {
@@ -244,7 +253,7 @@ setInterval(() => {
     if (!x.real) x.t += dt; else if (!ep.seeking && !ep.paused) x.t = ep.currentTime;
     if (x.real ? ep.ended : x.t >= x.len) ended();
     $("nextText").textContent = cur().name + ", " + label(cur()); }
-  if (mode === "menu" && from && !holding && (idle += dt) >= 15) mode = "play";
+  if (mode === "menu" && from && !holding && (idle += dt) >= 15) { mode = "play"; pick = 0; }
   draw();
 }, 50);
 
@@ -279,7 +288,7 @@ addEventListener("keyup", e => {
   if (e.key.toLowerCase() === "m" && !holdVol(false)) volume(0);
   if (e.key === "Enter" && enter) { enter = false; if (!holdSerie(false)) press(); } });
 
-const reset = m => { shows = demo; mode = m; from = false; volT = nextT = subT = 0; mute = false; note = ""; holding = false; hold = 0; };
+const reset = m => { shows = demo; pick = 0; audio = false; mode = m; from = false; volT = nextT = subT = 0; mute = false; note = ""; holding = false; hold = 0; };
 const jumps = {
   "Accensione": () => { reset("menu"); at = sel = 0; },
   "Titolo lungo": () => { reset("menu"); sel = 3; },

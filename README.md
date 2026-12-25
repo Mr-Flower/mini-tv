@@ -17,7 +17,7 @@ Lo stesso programma funziona anche su un PC Linux, come AppImage.
 
 | Parte | Stato |
 |---|---|
-| Programma (menu, ripresa, volume, sottotitoli) | funziona su PC, con test automatici |
+| Programma (menu, ripresa, volume, sottotitoli, audio) | funziona su PC, con test automatici |
 | AppImage per PC | funziona, richiede `mpv` installato |
 | Conversione degli episodi | funziona, provata su un episodio vero |
 | Anteprima nel browser | completa |
@@ -39,8 +39,8 @@ Le serie vanno nella cartella `MiniTV` della tua home, creata al primo avvio. **
 |---|---|
 | ↑ ↓ | scorre le serie; durante un episodio apre il menu |
 | Invio | avvia, pausa; tenuto premuto chiude |
-| ← → | volume |
-| M | muto; tenuto premuto apre i sottotitoli |
+| ← → | volume; nel menu scelgono l'episodio |
+| M | muto; tenuto premuto apre i sottotitoli, e premuto ancora le lingue dell'audio |
 | A D | indietro e avanti di 10 secondi (solo PC) |
 | Pag↑ Pag↓ | episodio precedente e successivo (solo PC) |
 | F, F11, doppio clic | schermo intero, ricordato insieme al monitor (solo PC) |
@@ -79,16 +79,19 @@ http://server/serie/episodio2.mkv
 - Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata. Per riprendere a metà, il server deve permettere di saltare avanti nel file, come fanno di solito NAS e Jellyfin.
 - **Ogni altro link**, compresi quelli `.ts`, è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
 - Un `.m3u` messo direttamente nella cartella principale prende il nome del file.
+- Nel menu appare l'ultimo fotogramma visto, salvato quando metti in pausa, apri il menu o spegni: il link non viene aperto. Se manca la corrente, o il programma viene chiuso dal sistema, può essere meno recente della posizione.
 - La posizione è legata al link: se cambia (nuovo server o nuova password), la serie riparte dal primo episodio.
 - I link possono contenere password: non condividere questi file.
 
 ## Come funziona la TV
 
 - **Manopola serie:** gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
-- **Manopola volume:** gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli.
+- **Manopola volume:** gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli. Se l'episodio ha più lingue, premi ancora per scegliere l'audio.
+- **Scegliere un episodio:** nel menu gira la manopola volume, poi conferma con quella delle serie. Un episodio diverso parte dall'inizio.
 - La serie cambia solo su conferma. Se apri il menu durante un episodio e non tocchi niente per 15 secondi, l'episodio riprende.
 - A fine episodio parte il successivo; a fine serie si torna al menu.
-- Ogni serie ricorda episodio, minuto e sottotitoli. La posizione è salvata ogni 10 secondi, quindi regge anche se manca la corrente.
+- Ogni serie ricorda episodio, minuto, sottotitoli e audio. La posizione è salvata ogni 10 secondi, quindi regge anche se manca la corrente.
+- Dopo una riaccensione, un cambio di serie o una pausa di oltre un minuto riparte 5 secondi prima.
 - Un file rovinato viene saltato. Se un link non risponde si torna al menu con un avviso.
 - Una diretta non ha barra né ripresa e continua dietro il menu; dopo una pausa di oltre 20 secondi riparte da adesso.
 - Le serie in 4:3 restano in 4:3, con le barre nere ai lati: l'immagine non viene mai stirata.
@@ -167,7 +170,7 @@ A montaggio finito controlla la temperatura con `vcgencmd measure_temp`: sotto i
 ## Sviluppo
 
 ```bash
-python3 tv/test_minitv.py             # circa tre minuti, richiede mpv e ffmpeg
+python3 tv/test_minitv.py             # circa quattro minuti, richiede mpv e ffmpeg
 python3 conversione/test_converti.py
 tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 ```

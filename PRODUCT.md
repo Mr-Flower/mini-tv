@@ -24,9 +24,9 @@ Schermo da 7 pollici, 1024x600 (o da 5, 800x480), dentro un case stampato in 3D.
 - Le serie stanno in `MiniTV`, nella home, sia su PC sia su Raspberry. Una cartella per serie; il nome della cartella è il nome nel menu.
 - Manopola serie: gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
 - Girare la manopola serie durante un episodio apre il menu e mette in pausa; dopo 15 secondi senza comandi l'episodio riprende.
-- Manopola volume: gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli.
-- La serie cambia solo su conferma. Gli episodi vanno in fila; a fine serie si torna al menu.
-- Ogni serie ricorda episodio, minuto e sottotitoli.
+- Manopola volume: gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli e, premendo ancora, l'audio. Nel menu gira per scegliere l'episodio.
+- Serie ed episodio cambiano solo su conferma. Gli episodi vanno in fila; a fine serie si torna al menu.
+- Ogni serie ricorda episodio, minuto, sottotitoli e audio.
 - Versione PC (AppImage): stessa interfaccia da tastiera, più avanti e indietro, schermo intero.
 - I sottotitoli stanno in basso e non vanno coperti durante la visione.
 

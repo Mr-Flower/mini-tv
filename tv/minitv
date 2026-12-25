@@ -2,7 +2,8 @@
 # Uso: minitv [CARTELLA_DELLE_SERIE] [opzioni di mpv]
 # Senza cartella usa MiniTV nella home, creata al primo avvio.
 # Tasti: su/giù scorrono, Invio avvia o mette in pausa (tenuto: spegne),
-#        sinistra/destra volume, M muto (tenuto: sottotitoli), Esc chiude.
+#        sinistra/destra volume (nel menu: episodio), M muto (tenuto: sottotitoli,
+#        premuto ancora: audio), Esc chiude.
 # Con MINITV_PC=1 (AppImage): A/D indietro e avanti di 10 secondi, Pag su/giù episodio
 #        prima e dopo, F o doppio clic schermo intero.
 qui=$(dirname "$(readlink -f "$0")")

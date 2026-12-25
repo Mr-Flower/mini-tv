@@ -11,7 +11,7 @@ return {
         volume = "Volume", muted = "Muted", connecting = "Connecting…",
         picture = "Picture: %s", scales = { auto = "Automatic", original = "Original", fill = "Fill the screen", stretch = "Stretch" },
         auto = "Automatic pause: %s", never = "never", after_one = "after 1 episode", after = "after %d episodes",
-        ask = "Are you still watching?", ask_pc = "Press Enter to carry on.", ask_tv = "Press the series knob to carry on.", ask_off = "Otherwise it turns off in %d min.",
+        ask = "Are you still watching?", ask_pc = "Press Enter to carry on.", ask_tv = "Press the series knob to carry on.", ask_off = "Otherwise it turns off in %d s.",
         keys = "Keys", key_enter = "Enter", key_page = "Page ↑ ↓", help_close = "H or Esc: close",
         help = {
             "series; during an episode, opens the menu",
@@ -43,7 +43,7 @@ return {
         volume = "Volume", muted = "Muto", connecting = "Mi collego…",
         picture = "Immagine: %s", scales = { auto = "Automatica", original = "Originale", fill = "Riempi lo schermo", stretch = "Allarga" },
         auto = "Pausa automatica: %s", never = "mai", after_one = "dopo 1 episodio", after = "dopo %d episodi",
-        ask = "Stai ancora guardando?", ask_pc = "Premi Invio per continuare.", ask_tv = "Premi la manopola serie per continuare.", ask_off = "Altrimenti mi spengo tra %d min.",
+        ask = "Stai ancora guardando?", ask_pc = "Premi Invio per continuare.", ask_tv = "Premi la manopola serie per continuare.", ask_off = "Altrimenti mi spengo tra %d s.",
         keys = "Tasti", key_enter = "Invio", key_page = "Pag ↑ ↓", help_close = "H o Esc: chiudi",
         help = {
             "serie; durante un episodio apre il menu",
@@ -75,7 +75,7 @@ return {
         volume = "Volume", muted = "Muet", connecting = "Connexion…",
         picture = "Image : %s", scales = { auto = "Automatique", original = "Originale", fill = "Remplir l'écran", stretch = "Étirer" },
         auto = "Pause automatique : %s", never = "jamais", after_one = "après 1 épisode", after = "après %d épisodes",
-        ask = "Vous regardez toujours ?", ask_pc = "Appuyez sur Entrée pour continuer.", ask_tv = "Appuyez sur le bouton des séries pour continuer.", ask_off = "Sinon, extinction dans %d min.",
+        ask = "Vous regardez toujours ?", ask_pc = "Appuyez sur Entrée pour continuer.", ask_tv = "Appuyez sur le bouton des séries pour continuer.", ask_off = "Sinon, extinction dans %d s.",
         keys = "Touches", key_enter = "Entrée", key_page = "Page ↑ ↓", help_close = "H ou Esc : fermer",
         help = {
             "séries ; pendant un épisode, ouvre le menu",
@@ -107,7 +107,7 @@ return {
         volume = "Volumen", muted = "Silencio", connecting = "Conectando…",
         picture = "Imagen: %s", scales = { auto = "Automática", original = "Original", fill = "Llenar la pantalla", stretch = "Estirar" },
         auto = "Pausa automática: %s", never = "nunca", after_one = "tras 1 episodio", after = "tras %d episodios",
-        ask = "¿Sigues ahí?", ask_pc = "Pulsa Intro para continuar.", ask_tv = "Pulsa el botón de las series para continuar.", ask_off = "Si no, me apago en %d min.",
+        ask = "¿Sigues ahí?", ask_pc = "Pulsa Intro para continuar.", ask_tv = "Pulsa el botón de las series para continuar.", ask_off = "Si no, me apago en %d s.",
         keys = "Teclas", key_enter = "Intro", key_page = "Pág ↑ ↓", help_close = "H o Esc: cerrar",
         help = {
             "series; durante un episodio, abre el menú",
@@ -139,7 +139,7 @@ return {
         volume = "Lautstärke", muted = "Stumm", connecting = "Verbinde…",
         picture = "Bild: %s", scales = { auto = "Automatisch", original = "Original", fill = "Bildschirm füllen", stretch = "Strecken" },
         auto = "Automatische Pause: %s", never = "nie", after_one = "nach 1 Folge", after = "nach %d Folgen",
-        ask = "Schaust du noch?", ask_pc = "Drücke Enter, um weiterzuschauen.", ask_tv = "Drücke den Serienknopf, um weiterzuschauen.", ask_off = "Sonst wird in %d Min. ausgeschaltet.",
+        ask = "Schaust du noch?", ask_pc = "Drücke Enter, um weiterzuschauen.", ask_tv = "Drücke den Serienknopf, um weiterzuschauen.", ask_off = "Sonst wird in %d s ausgeschaltet.",
         keys = "Tasten", key_enter = "Enter", key_page = "Bild ↑ ↓", help_close = "H oder Esc: schließen",
         help = {
             "Serien; während einer Folge: Menü öffnen",

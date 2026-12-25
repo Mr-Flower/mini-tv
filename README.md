@@ -93,7 +93,7 @@ http://server/series/episode2.mkv
 - **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
 - **Choosing the language:** in the menu, hold the volume knob, turn it to the language you want and press.
 - The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
-- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter on a PC). With no answer, the TV turns off after 5 minutes, at the start of that episode. When the question is on, a live channel asks after 3 hours. On the TV, plug in a keyboard to set it once.
+- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter on a PC). With no answer, the TV turns off after a minute, at the start of that episode. When the question is on, a live channel asks after 3 hours. On the TV, plug in a keyboard to set it once.
 - When an episode ends the next one starts; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.

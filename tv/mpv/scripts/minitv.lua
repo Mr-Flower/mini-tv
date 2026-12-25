@@ -24,7 +24,7 @@ local MENU_BACK, MENU_WARN = 15, 5      -- seconds without input before returnin
 local HOLD, HOLD_OFF = 0.4, 2           -- long press, and how long it takes to turn off
 -- "Are you still watching?": after some episodes in a row with no input (1 to 3, chosen with T; 0, the default, is never) or, for a live channel, some seconds.
 local TEST = tonumber(os.getenv("MINITV_ASK") or "")     -- the tests shorten the seconds
-local ASK_LIVE, ASK_OFF = TEST or 3 * 3600, TEST or 5 * 60     -- the last one: no answer, turns off
+local ASK_LIVE, ASK_OFF = TEST or 3 * 3600, TEST or 60     -- the last one: no answer, turns off
 local BACK, LONG_PAUSE = 5, 60          -- seconds repeated when resuming, after a pause at least this long
 
 local shows = {}                        -- { name =, dir =, eps = { relative paths or links }, titles = { [link] = title }, live = }
@@ -778,8 +778,8 @@ local function draw()
             draw_full(out, T.empty, { T.empty_tv[1], T.empty_tv[2], T.empty_end })
         elseif mode == "menu" then draw_menu(out)
         elseif asked_t then
-            local left = math.ceil((math.max(touched, asked_t) + ASK_OFF - mp.get_time()) / 60)
-            draw_full(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(1, left)) })
+            local left = math.ceil(math.max(touched, asked_t) + ASK_OFF - mp.get_time())
+            draw_full(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(0, left)) })
         elseif mode == "pause" or seek_t > 0 then draw_pause(out)
         elseif mode == "play" and not ready and mp.get_time() - opened_t > 1 then
             panel(out, 24, 202, width(T.connecting, 28, true) + 56, 76)

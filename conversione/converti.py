@@ -49,6 +49,7 @@ def convert(src, dst):
 
 def pending(src_root, dst_root, settle=0):
     """Episodi da convertire, come coppie (originale, destinazione)."""
+    seen = set()
     for src in sorted(src_root.rglob("*")):
         rel = src.relative_to(src_root)
         if src.suffix.lower() not in VIDEO or not src.is_file() or any(p.startswith(".") for p in rel.parts):
@@ -57,6 +58,10 @@ def pending(src_root, dst_root, settle=0):
             print(f"Salto {rel}: va messo nella cartella della sua serie", file=sys.stderr)
             continue
         dst = dst_root / rel.with_suffix(".mkv")
+        if dst in seen:
+            print(f"Salto {rel}: c'è già un episodio con lo stesso nome", file=sys.stderr)
+            continue
+        seen.add(dst)
         info = src.stat()
         if dst.exists() and dst.stat().st_mtime >= info.st_mtime:
             continue
@@ -90,7 +95,7 @@ def main():
         ap.error("originali e destinazione devono essere due cartelle separate")
     os.nice(10)     # il PC resta reattivo mentre converte
     failed = {}
-    if not run(src, dst, failed) and not a.segui:
+    if not run(src, dst, failed, SETTLE if a.segui else 0) and not a.segui:
         print("Niente da convertire: è già tutto pronto.")
     while a.segui:
         time.sleep(30)

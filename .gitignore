@@ -1,5 +1,6 @@
-# Video: mai nella repo
-serie/
+# Video ed elenchi di link (possono contenere password): mai nella repo
+*.m3u
+*.m3u8
 anteprima/assets/prova/
 *.mkv
 *.mp4

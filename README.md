@@ -26,14 +26,14 @@ Lo stesso programma funziona anche su un PC Linux, come AppImage.
 
 ## Uso su PC
 
-Serve `mpv` (e `kdialog` o `zenity` per la finestra di scelta della cartella). Scarica l'AppImage dalla pagina delle release, poi:
+Serve `mpv`. Scarica l'AppImage dalla pagina delle release, poi:
 
 ```bash
 chmod +x MiniTV-x86_64.AppImage
 ./MiniTV-x86_64.AppImage
 ```
 
-All'apertura si sceglie la cartella delle serie; le ultime cinque restano in elenco. **Non serve convertire i video**: mpv legge gli originali.
+Le serie vanno nella cartella `MiniTV` della tua home, creata al primo avvio. **Non serve convertire i video**: mpv legge gli originali.
 
 | Tasto | Cosa fa |
 |---|---|
@@ -44,17 +44,16 @@ All'apertura si sceglie la cartella delle serie; le ultime cinque restano in ele
 | A D | indietro e avanti di 10 secondi (solo PC) |
 | Pag↑ Pag↓ | episodio precedente e successivo (solo PC) |
 | F, F11, doppio clic | schermo intero, ricordato insieme al monitor (solo PC) |
-| O | cambia cartella (solo PC) |
 | Esc | esce dallo schermo intero, poi chiude |
 
-Dai sorgenti: `tv/minitv CARTELLA` avvia la versione TV, `MINITV_PC=1 tv/minitv` quella per PC.
+Dai sorgenti: `tv/minitv` avvia la versione TV, `MINITV_PC=1 tv/minitv` quella per PC. Entrambe accettano un'altra cartella come primo argomento.
 
 ## Le serie
 
 Una cartella per serie; il nome della cartella è quello che appare nel menu. Dentro possono esserci sottocartelle per stagione.
 
 ```
-serie/
+~/MiniTV/
 ├── Dragon Ball Z/
 │   ├── Dragon Ball Z - S01E01 - Il misterioso combattente.mkv
 │   └── Dragon Ball Z - S01E02 - ....mkv
@@ -77,7 +76,7 @@ http://server/serie/episodio1.mkv
 http://server/serie/episodio2.mkv
 ```
 
-- Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata.
+- Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata. Per riprendere a metà, il server deve permettere di saltare avanti nel file, come fanno di solito NAS e Jellyfin.
 - **Ogni altro link** è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
 - Un `.m3u` messo direttamente nella cartella principale prende il nome del file.
 - I link possono contenere password: non condividere questi file.
@@ -162,7 +161,7 @@ A montaggio finito controlla la temperatura con `vcgencmd measure_temp`: sotto i
 ## Sviluppo
 
 ```bash
-python3 tv/test_minitv.py             # circa un minuto, richiede mpv e ffmpeg
+python3 tv/test_minitv.py             # circa due minuti, richiede mpv e ffmpeg
 python3 conversione/test_converti.py
 tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 ```
@@ -172,7 +171,7 @@ tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 - [ ] Collegare le manopole e tradurle nei comandi del programma
 - [ ] Audio I2S
 - [ ] Avvio automatico e spegnimento della Raspberry
-- [ ] Cartella di rete `minitv/serie` per caricare gli episodi via Wi-Fi
+- [ ] Cartella di rete `MiniTV` per caricare gli episodi via Wi-Fi
 - [ ] Verificare fluidità e temperatura sulla Pi 4
 - [ ] Stampare e provare il case
 

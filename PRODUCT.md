@@ -21,13 +21,13 @@ Una piccola TV autonoma che riproduce in ordine gli episodi delle serie caricate
 Schermo da 5 pollici, 800x480, dentro un case stampato in 3D. Nessuna tastiera, nessun touch: solo due manopole rotative che si possono premere.
 
 ## Capabilities and Constraints
-- Una cartella per serie; il nome della cartella è il nome nel menu.
+- Le serie stanno in `MiniTV`, nella home, sia su PC sia su Raspberry. Una cartella per serie; il nome della cartella è il nome nel menu.
 - Manopola serie: gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
 - Girare la manopola serie durante un episodio apre il menu e mette in pausa; dopo 15 secondi senza comandi l'episodio riprende.
 - Manopola volume: gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli.
 - La serie cambia solo su conferma. Gli episodi vanno in fila; a fine serie si torna al menu.
 - Ogni serie ricorda episodio, minuto e sottotitoli.
-- Versione PC (AppImage): stessa interfaccia da tastiera, più scelta della cartella, avanti e indietro, schermo intero.
+- Versione PC (AppImage): stessa interfaccia da tastiera, più avanti e indietro, schermo intero.
 - I sottotitoli stanno in basso e non vanno coperti durante la visione.
 
 ## Evidence on Hand

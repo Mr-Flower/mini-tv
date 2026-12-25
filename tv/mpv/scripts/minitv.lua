@@ -6,7 +6,7 @@ local utils = require "mp.utils"
 local assdraw = require "mp.assdraw"
 
 local ROOT = os.getenv("MINITV_SERIE") or ""
-local PC = os.getenv("MINITV_PC")       -- versione per PC: scelta della cartella, avanti e indietro
+local PC = os.getenv("MINITV_PC")       -- versione per PC: avanti e indietro, schermo intero
 local STATE = os.getenv("MINITV_STATO") or "stato.json"
 
 local VIDEO = {}
@@ -23,16 +23,16 @@ local HOLD, HOLD_OFF = 0.4, 2           -- pressione lunga, e durata che spegne
 
 local shows = {}                        -- { name =, dir =, eps = { percorsi relativi o link }, titles = { [link] = titolo }, live = }
 local saved = { serie = {} }            -- posizione, durata e sottotitoli di ogni serie
-local mode = "menu"                     -- home (solo PC), menu, play, pause, off
+local mode = "menu"                     -- menu, play, pause, off
 local at, sel = nil, 1                  -- serie in riproduzione (nome) e riga scelta nel menu
 local from_play = false                 -- il menu è stato aperto durante un episodio
 local loaded, ready = nil, false        -- file caricato, e se la sua posizione è affidabile
 local note, toast = nil, nil
 local vol_t, toast_t, sub_t, idle_t, off_t, seek_t = 0, 0, 0, 0, 0, 0
-local home, home_at, asking = {}, 1, false  -- cartelle recenti, solo su PC
 local subs, sub_at = {}, 1
 local serie_down, vol_down, vol_long    -- istante di pressione delle due manopole
 local slide = 0
+local cut_path, cut_t                   -- dove si è interrotto l'ultimo link
 local opened_t, paused_t = 0, 0            -- quando è stato aperto il file, e quando è iniziata la pausa
 
 -- Nomi ------------------------------------------------------------------------------------------
@@ -49,6 +49,7 @@ local function last(s, pattern)
         local i, j, x, y = s:find(pattern, from)
         if not i then return a, b, c, d end
         a, b, c, d, from = i, j, x, y, j + 1
+        if pattern:sub(1, 1) == "^" then return a, b, c, d end
     end
 end
 
@@ -102,7 +103,10 @@ local function load_state()
     if not f then return end
     local data = utils.parse_json(f:read("*a") or "")
     f:close()
-    if type(data) == "table" and type(data.serie) == "table" then saved = data
+    if type(data) == "table" and type(data.serie) == "table" then
+        saved = data
+        -- Una tabella vuota viene letta come elenco, e un elenco si salva senza i nomi delle serie.
+        if not next(saved.serie) then saved.serie = {} end
     else msg.warn("Stato illeggibile, riparto da zero: " .. STATE) end
 end
 
@@ -166,7 +170,10 @@ local function add(name, dir, eps, lists)
     table.sort(lists, natural)
     local links, live, titles = {}, {}, {}
     for _, f in ipairs(lists) do read_list(dir .. "/" .. f, links, live) end
-    for _, e in ipairs(links) do eps[#eps + 1], titles[e.url] = e.url, e.title end
+    local seen = {}
+    for _, e in ipairs(links) do    -- un link ripetuto farebbe girare in tondo la serie
+        if not seen[e.url] then seen[e.url], eps[#eps + 1], titles[e.url] = true, e.url, e.title end
+    end
     local function put(x)
         local n, base = 1, x.name
         while index_of(x.name) do n = n + 1 x.name = base .. " " .. n end
@@ -207,9 +214,9 @@ end
 local function current(x)
     local m = memory(x)
     if m.file then
+        for i, f in ipairs(x.eps) do if f == m.file then return i, m.t or 0 end end
         local k = key(m.file)
         for i, f in ipairs(x.eps) do
-            if f == m.file then return i, m.t or 0 end
             if key(f) > k and not is_link(f) and not is_link(m.file) then return i, 0 end
         end
     end
@@ -274,17 +281,27 @@ end
 
 -- Passa all'episodio dopo; a fine serie riparte dal primo e torna al menu.
 local function advance(broken)
-    local x = playing()
+    local path = loaded
     loaded, ready = nil, false
+    scan()      -- nel frattempo può essere arrivato un episodio nuovo
+    local x = playing()
     if not x then return open_menu() end
     local m, i = memory(x), (current(x))
-    if x.live or broken and is_link(x.eps[i]) then
+    local link = is_link(x.eps[i])
+    -- Se la rete cade, per mpv è una fine normale. Due volte nello stesso punto: è la durata dichiarata a essere sbagliata.
+    local cut = link and not broken and m.dur and m.t < m.dur - 30 and not (cut_path == path and math.abs(m.t - cut_t) < 5)
+    if cut then cut_path, cut_t = path, m.t end
+    local f = broken and not link and path and io.open(path, "r")
+    if f then f:close() end
+    if x.live or cut or broken and not f then     -- la posizione resta dov'era
         open_menu()
         from_play = false
-        note = broken and "Non riesco ad aprirlo: controlla link e rete" or "La trasmissione si è interrotta"
+        note = not link and "Non riesco a leggere il file, riprova tra poco"
+            or broken and "Non riesco ad aprirlo: controlla link e rete" or "La trasmissione si è interrotta"
         return
     end
-    local label = episode(x, i)
+    if x.eps[i] ~= m.file then i = i - 1 end     -- file cancellato: il successivo è già quello trovato
+    local label = broken and episode(x, i)
     m.file, m.t, m.dur = x.eps[i + 1] or x.eps[1], 0, nil
     if broken or i == #x.eps then
         open_menu()
@@ -304,56 +321,7 @@ mp.register_event("end-file", function(e)
     if mode == "play" then advance(e.reason == "error") else loaded, ready = nil, false end
 end)
 
--- Versione PC: cartelle e spostamenti ----------------------------------------------------------------
-
-local PICK = "Scegli una cartella"
-
-local function open_home()
-    remember()
-    home, home_at, sub_t, note = {}, 1, 0, nil
-    for _, d in ipairs(saved.cartelle or {}) do
-        local i = utils.file_info(d)
-        if i and i.is_dir then home[#home + 1] = { name = d:match("([^/]+)$") or d, dir = d } end
-    end
-    home[#home + 1] = { name = PICK }
-    mode, from_play = "home", false
-    preview:kill()
-    loaded, ready = nil, false
-    mp.commandv("stop")
-end
-
-local function open_folder(dir)
-    ROOT, shows, at, sel, idle_t = dir, {}, nil, 1, 0
-    scan()
-    mode, from_play, note = "menu", false, nil
-    if #shows == 0 then return end
-    local recent = { dir }
-    for _, d in ipairs(saved.cartelle or {}) do if d ~= dir and #recent < 5 then recent[#recent + 1] = d end end
-    saved.cartelle = recent
-    sel = index_of(saved.ultima) or 1
-    preview:resume()
-    save_state()
-end
-
--- Finestra di scelta del sistema: kdialog su KDE, altrimenti zenity.
-local function pick_folder(second)
-    local start = saved.cartelle and saved.cartelle[1] or os.getenv("HOME") or "/"
-    local kde = (os.getenv("XDG_CURRENT_DESKTOP") or ""):find("KDE") ~= nil
-    if second then kde = not kde end
-    local args = kde and { "kdialog", "--title", "Mini TV", "--getexistingdirectory", start }
-        or { "zenity", "--file-selection", "--directory", "--title=Mini TV", "--filename=" .. start .. "/" }
-    asking = true
-    mp.command_native_async({ name = "subprocess", args = args, playback_only = false, capture_stdout = true, capture_stderr = true }, function(_, r)
-        asking = false
-        if not r or r.error_string == "init" then
-            if second then note = "Installa kdialog o zenity per scegliere la cartella" else pick_folder(true) end
-        elseif r.status == 0 then
-            local dir = r.stdout:gsub("\n$", "")
-            if dir ~= "/" then dir = dir:gsub("/$", "") end
-            if dir ~= "" and mode == "home" then open_folder(dir) end
-        end
-    end)
-end
+-- Versione PC: spostamenti ---------------------------------------------------------------------------
 
 local function seek(secs)
     local x = playing()
@@ -372,7 +340,9 @@ local function full_screen()
 end
 
 local function skip(d)
-    local x = mode ~= "menu" and playing()
+    if mode == "menu" or mode == "off" then return end
+    scan()
+    local x = playing()
     if not x then return end
     local i = current(x) + d
     if i > #x.eps or x.live then return end
@@ -466,7 +436,7 @@ end
 local function fit(s, px, min, max, bold)
     while px > min and width(s, px, bold) > max do px = px - 2 end
     if width(s, px, bold) <= max then return s, px end
-    while #s > 0 and width(s .. "…", px, bold) > max do s = s:gsub("[%z\1-\127\194-\244][\128-\191]*$", "") end
+    while #s > 0 and width(s .. "…", px, bold) > max do s = s:gsub("[%z\1-\127\192-\255]?[\128-\191]*$", "") end
     return s .. "…", px
 end
 
@@ -521,14 +491,7 @@ local function draw_menu(out)
     local left = math.ceil(MENU_BACK - idle_t)
     draw_list(out, shows, sel, note or info, not x.live and (m.dur and t / m.dur or 0) or nil,
         from_play and left <= MENU_WARN and "Torno all'episodio tra " .. left
-        or PC and "Invio per avviare, O per cambiare cartella" or "Gira per scorrere, premi per avviare")
-end
-
-local function draw_home(out)
-    out[#out + 1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, INK, 1)
-    local h = home[home_at]
-    draw_list(out, home, home_at, asking and "Scegli nella finestra che si è aperta" or note or h.dir or "Quella che contiene le tue serie", nil,
-        "Invio per aprire, F per lo schermo intero")
+        or PC and "Invio per avviare, F per lo schermo intero" or "Gira per scorrere, premi per avviare")
 end
 
 local function draw_pause(out)
@@ -580,11 +543,10 @@ local function draw()
         draw_full(out, "Continua a tenere premuto", { "La TV si spegne quando la barra è", "piena. Lascia per annullare." })
         track(out, 56, 300, 688, 16, (held - HOLD) / (HOLD_OFF - HOLD))
     else
-        if mode == "home" then draw_home(out)
-        elseif mode == "menu" and #shows == 0 and PC then
-            draw_full(out, "Nessun video", { "In questa cartella non ci sono serie.", "Premi Invio per sceglierne un'altra." })
+        if mode == "menu" and #shows == 0 and PC then
+            draw_full(out, "Nessuna serie", { "Metti una cartella per ogni serie in", (fit(ROOT, 25, 25, 688, false)), "Compariranno qui da sole." })
         elseif mode == "menu" and #shows == 0 then
-            draw_full(out, "Nessuna serie", { "Dal PC apri la cartella di rete minitv,", "poi serie, e copia una cartella per", "ogni serie. Comparirà qui da sola." })
+            draw_full(out, "Nessuna serie", { "Dal PC apri la cartella di rete MiniTV", "e copia una cartella per ogni serie.", "Compariranno qui da sole." })
         elseif mode == "menu" then draw_menu(out)
         elseif mode == "pause" or seek_t > 0 then draw_pause(out)
         elseif mode == "play" and not ready and mp.get_time() - opened_t > 1 then
@@ -622,9 +584,7 @@ end, true)
 
 local function turn(d)
     if mode == "off" then return end
-    if mode == "home" then
-        note, home_at = nil, (home_at - 1 + d) % #home + 1
-    elseif mode ~= "menu" then open_menu()
+    if mode ~= "menu" then open_menu()
     elseif #shows > 1 then
         local n, i = #shows, sel + d
         i = n >= 5 and (i - 1) % n + 1 or math.max(1, math.min(n, i))
@@ -640,11 +600,8 @@ end
 
 local function press()
     if sub_t > 0 then sub_t = 0
-    elseif mode == "home" then
-        local dir = home[home_at].dir
-        if dir then open_folder(dir) elseif not asking then pick_folder() end
     elseif mode == "menu" then
-        if shows[sel] then play(shows[sel]) elseif PC then open_home() end
+        if shows[sel] then play(shows[sel]) end
     elseif mode == "play" then
         mode, paused_t = "pause", mp.get_time()
         mp.set_property_bool("pause", true)
@@ -709,9 +666,8 @@ if PC then
     for _, k in ipairs { "d", "D" } do bind(k, "avanti-" .. k, function() seek(10) end) end
     for _, k in ipairs { "f", "F", "F11", "MBTN_LEFT_DBL" } do bind(k, "schermo-intero-" .. k, full_screen, true) end
     bind("ESC", "esci", function()
-        if mp.get_property_bool("fullscreen") then mp.set_property_bool("fullscreen", false) else mp.command("quit") end
+        if mp.get_property_bool("fullscreen") then full_screen() else mp.command("quit") end
     end, true)
-    for _, k in ipairs { "o", "O" } do bind(k, "cartella-" .. k, function() if mode ~= "off" and mode ~= "home" then open_home() save_state() end end, true) end
     bind("PGUP", "episodio-prima", function() skip(-1) end, true)
     bind("PGDWN", "episodio-dopo", function() skip(1) end, true)
 end
@@ -766,5 +722,7 @@ if PC and saved.monitor then
     mp.set_property("fs-screen-name", saved.monitor)
     mp.set_property_bool("fullscreen", true)
 end
-if ROOT == "" then open_home() else open_folder(ROOT) end
+scan()
+sel = index_of(saved.ultima) or 1
+if #shows > 0 then preview:resume() end
 draw()

@@ -7,8 +7,4 @@ if ! command -v mpv >/dev/null; then
     exit 1
 fi
 export MINITV_PC=1
-if [ $# -gt 0 ] && [ -d "$1" ]; then
-    cartella=$1; shift
-    exec "$qui/minitv" "$cartella" --wayland-app-id=minitv "$@"
-fi
-exec "$qui/minitv" --wayland-app-id=minitv "$@"
+exec "$qui/minitv" "$@" --wayland-app-id=minitv

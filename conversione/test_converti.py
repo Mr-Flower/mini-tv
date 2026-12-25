@@ -39,9 +39,10 @@ with tempfile.TemporaryDirectory() as tmp:
     ff("-f", "lavfi", "-i", "testsrc2=s=1440x1080:d=1", vecchia / "S01E01.mkv")
     ff("-f", "lavfi", "-i", "testsrc2=s=720x576:d=1", "-vf", "setsar=16/15", "-c:v", "mpeg2video", vecchia / "S01E02.mpg")
     (film / "S01E03.mkv").write_bytes(b"file rovinato")
+    (vecchia / "S01E01.mp4").write_bytes(b"doppione")
 
     r = run(src, dst)
-    assert r.returncode == 1 and "1 episodi non convertiti" in r.stderr, r.stderr
+    assert r.returncode == 1 and "1 episodi non convertiti" in r.stderr and "stesso nome" in r.stderr, r.stderr
     a = streams(dst / "L'anime d'esempio" / "S01E01.mkv")
     assert [s["codec_type"] for s in a] == ["video", "audio", "audio", "subtitle"], a
     assert (a[0]["codec_name"], a[0]["pix_fmt"], a[0]["width"], a[0]["height"]) == ("hevc", "yuv420p", 800, 450), a[0]

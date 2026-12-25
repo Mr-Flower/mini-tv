@@ -1,4 +1,5 @@
 """Prova il programma della TV con mpv e serie finte. Uso: python3 test_minitv.py"""
+import atexit
 import json
 import os
 import socket
@@ -20,6 +21,7 @@ class Tv:
         env = {**os.environ, "MINITV_STATO": str(self.state), **extra}
         self.p = subprocess.Popen([HERE / "minitv", *([serie] if serie else []), "--vo=null", "--ao=null", f"--input-ipc-server={self.sock}"],
                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        atexit.register(self.p.kill)
         self.s = socket.socket(socket.AF_UNIX)
         for _ in range(100):
             try:
@@ -77,7 +79,8 @@ def serve(folder):
                 self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
             self.end_headers()
             try:
-                self.wfile.write(data[start:])
+                # "tagliato": il server cade dopo un terzo del file
+                self.wfile.write(data[start:len(data) // 3 if "tagliato" in self.path else None])
             except OSError:
                 pass
 
@@ -92,7 +95,7 @@ def serve(folder):
 def clip(path, secs=30):
     path.parent.mkdir(parents=True, exist_ok=True)
     srt = path.with_suffix(".tmp")
-    srt.write_text("1\n00:00:00,000 --> 00:01:00,000\nCiao\n")
+    srt.write_text(f"1\n00:00:00,000 --> 00:{secs // 60:02}:{secs % 60:02},000\nCiao\n")
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=10:d={secs}", "-f", "lavfi", "-i", f"sine=d={secs}",
                     "-f", "srt", "-i", srt, "-f", "srt", "-i", srt, "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-metadata:s:s:0", "title=Cartelli", "-metadata:s:s:1",
                     "language=ita", "-disposition:s:0", "default", "-c:v", "libx264", "-preset", "ultrafast", path], check=True)
@@ -185,20 +188,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.file() == "1x01.mkv", "una serie nuova compare da sola"
     tv.close()
 
-    # Versione PC: si sceglie la cartella, si va avanti e indietro.
-    sfusi = Path(tmp, "Puntate sfuse")
-    for n in (1, 2, 3):
-        clip(sfusi / f"Serie - S01E0{n}.mkv")
-    (Path(tmp, "bin")).mkdir()
-    kdialog = Path(tmp, "bin", "kdialog")
-    kdialog.write_text(f"#!/bin/sh\necho '{sfusi}'\n")
-    kdialog.chmod(0o755)
+    # Versione PC: cartella MiniTV nella home, si va avanti e indietro.
     (Path(tmp) / "stato.json").unlink()
-    pc = {"MINITV_PC": "1", "XDG_CURRENT_DESKTOP": "KDE", "PATH": f"{tmp}/bin:{os.environ['PATH']}"}
+    pc = {"MINITV_PC": "1", "HOME": tmp}
     tv = Tv(tmp, **pc)
-    assert tv.get("path") is None, "all'apertura chiede la cartella"
-    tv.tap("ENTER", 1.5)
-    assert tv.file() == "Serie - S01E01.mkv" and tv.get("pause")
+    tv.tap("ENTER")
+    assert tv.get("path") is None and Path(tmp, "MiniTV").is_dir(), "la cartella si crea da sola"
+    tv.close()
+    for n in (1, 2, 3):
+        clip(Path(tmp, "MiniTV", "Serie", f"Serie - S01E0{n}.mkv"))
+    tv = Tv(tmp, **pc)
+    assert tv.file() == "Serie - S01E01.mkv" and tv.get("pause"), "le serie nuove si vedono al riavvio"
     tv.tap("d")
     assert tv.get("time-pos") < 1, "nel menu non si sposta"
     tv.tap("ENTER")
@@ -218,13 +218,26 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("ESC")
     assert not tv.get("fullscreen"), "Esc esce prima dallo schermo intero"
     tv.tap("PGDWN", 1)
-    tv.tap("o")
-    assert tv.get("path") is None
     tv.close()
     tv = Tv(tmp, **pc)
     tv.tap("ENTER", 1)
-    assert tv.file() == "Serie - S01E02.mkv", "la cartella recente è già la prima della lista"
+    assert tv.file() == "Serie - S01E02.mkv", "dopo un primo avvio vuoto la posizione si salva"
+    # Un episodio arrivato mentre si guarda l'ultimo va in fila; uno illeggibile non fa perdere il posto.
+    tv.tap("PGDWN", 1)
+    clip(Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv"))
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(2.5)
+    assert tv.file() == "Serie - S01E04.mkv" and not tv.get("pause"), tv.file()
+    tv.cmd("set_property", "time-pos", 12)
+    time.sleep(0.5)
     tv.close()
+    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").chmod(0)
+    tv = Tv(tmp, **pc)
+    tv.tap("ENTER", 1)
+    tv.tap("ENTER", 1)
+    tv.close()
+    m = json.loads(tv.state.read_text())["serie"]["Serie"]
+    assert m["file"] == "Serie - S01E04.mkv" and m["t"] >= 12, m
 
     # File .m3u: elenco di episodi, canale in diretta, link che non risponde.
     web, liste = Path(tmp, "web"), Path(tmp, "liste")
@@ -239,7 +252,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for name, text in {
             "Canale/canale.m3u": f"{base}/tv/live.m3u8\n",
             "Rotto/x.m3u": f"{base}/manca.mkv\n",
-            "Serie/episodi.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Serie - S01E01 - Uno\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
+            "Serie/episodi.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Serie - S01E01 - Uno\r\n{base}/64431.mkv\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
         }.items():
             (liste / name).parent.mkdir(parents=True)
             (liste / name).write_text(text, newline="")
@@ -278,6 +291,30 @@ with tempfile.TemporaryDirectory() as tmp:
         hls.kill()
         hls.wait()
         http.shutdown()
+
+    # La rete cade a metà episodio: la posizione resta. Un nome lungo non UTF-8 non blocca il programma.
+    clip(web / "tagliato.mkv", 90)
+    http, rete = serve(web), Path(tmp, "rete")
+    base = f"http://127.0.0.1:{http.server_port}"
+    (rete / "Rete").mkdir(parents=True)
+    (rete / "Rete" / "x.m3u").write_bytes(b"#EXTINF:-1," + b"perch\xf9 " * 30 + f"\n{base}/tagliato.mkv\n{base}/64432.mkv\n".encode())
+    (Path(tmp) / "stato.json").unlink()
+    tv = Tv(tmp, rete, **pc)
+    tv.tap("ENTER", 3)
+    assert tv.file() == "tagliato.mkv"
+    tv.cmd("set_property", "speed", 8)
+    time.sleep(7)
+    assert tv.get("path") is None, "si torna al menu"
+    tv.close()
+    m = json.loads(tv.state.read_text())["serie"]["Rete"]
+    assert m["file"].endswith("tagliato.mkv") and m["t"] > 10, m
+    # Due volte nello stesso punto: la durata dichiarata è sbagliata, si va avanti.
+    tv = Tv(tmp, rete, **pc)
+    tv.tap("ENTER", 4)
+    tv.tap("ENTER", 4)
+    assert tv.file() == "64432.mkv", tv.file()
+    tv.close()
+    http.shutdown()
 
     # Sulla TV i tasti del PC non fanno nulla.
     tv = Tv(tmp, serie)

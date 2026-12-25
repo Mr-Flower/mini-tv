@@ -184,7 +184,15 @@ tv/appimage/build.sh APPIMAGETOOL RUNTIME
 - [ ] List of recommended parts for each version, with links
 - [ ] Photos of the printed and assembled versions
 - [ ] Models on MakerWorld, **only after they have been printed and tested**
-- [ ] Choose the licences for code and models
+- [x] Choose the licences for code and models
+
+## License
+
+Copyright 2026 Mr-Flower. You can use, change and share Mini TV, but not for commercial purposes.
+
+- The program (`tv/`, `convert/`, `preview/`): [PolyForm Noncommercial 1.0.0](LICENSE.md).
+- Images, documentation and, once published, the 3D files of the case: [CC BY-NC-SA 4.0](LICENSE-media.txt).
+- The font keeps its own license, see below.
 
 ## Credits
 

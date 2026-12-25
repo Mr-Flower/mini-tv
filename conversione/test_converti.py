@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # MP4 con sottotitoli mov_text; DVD con pixel non quadrati.
     ff(*clip, "-map", 0, "-map", 1, "-map", 2, "-c:s", "mov_text", film / "S01E01.mp4")
     ff("-f", "lavfi", "-i", "testsrc2=s=720x576:d=1", "-vf", "setsar=64/45", "-c:v", "mpeg2video", film / "S01E02.mpg")
-    # 4:3: HD e DVD PAL devono restare 640x480, senza stirarsi.
+    # 4:3: HD a 800x600, DVD PAL a 768x576: mai stirati né ingranditi.
     vecchia = src / "Serie in 4-3"
     vecchia.mkdir()
     ff("-f", "lavfi", "-i", "testsrc2=s=1440x1080:d=1", vecchia / "S01E01.mkv")
@@ -45,14 +45,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert r.returncode == 1 and "1 episodi non convertiti" in r.stderr and "stesso nome" in r.stderr, r.stderr
     a = streams(dst / "L'anime d'esempio" / "S01E01.mkv")
     assert [s["codec_type"] for s in a] == ["video", "audio", "audio", "subtitle"], a
-    assert (a[0]["codec_name"], a[0]["pix_fmt"], a[0]["width"], a[0]["height"]) == ("hevc", "yuv420p", 800, 450), a[0]
+    assert (a[0]["codec_name"], a[0]["pix_fmt"], a[0]["width"], a[0]["height"]) == ("hevc", "yuv420p", 1024, 576), a[0]
     b = streams(dst / "Serie" / "Stagione 1" / "S01E01.mkv")
     assert b[-1]["codec_name"] == "subrip", b[-1]
     d = streams(dst / "Serie" / "Stagione 1" / "S01E02.mkv")[0]
-    assert (d["width"], d["height"]) == (800, 450), (d["width"], d["height"])
-    for e in ("S01E01", "S01E02"):
+    assert (d["width"], d["height"]) == (1024, 576), (d["width"], d["height"])
+    for e, size in (("S01E01", (800, 600)), ("S01E02", (768, 576))):
         v = streams(dst / "Serie in 4-3" / f"{e}.mkv")[0]
-        assert (v["width"], v["height"], v.get("sample_aspect_ratio", "1:1")) == (640, 480, "1:1"), v
+        assert (v["width"], v["height"], v.get("sample_aspect_ratio", "1:1")) == (*size, "1:1"), v
     assert not (dst / "Serie" / "Stagione 1" / "S01E03.mkv").exists()
     assert not list(dst.rglob(".*parziale*")), "restano file provvisori"
 

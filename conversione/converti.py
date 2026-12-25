@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Converte le serie nel formato della mini TV: H.265 a 8 bit, al massimo 800x480, audio stereo.
+"""Converte le serie nel formato della mini TV: H.265 a 8 bit, al massimo 1024x600, audio stereo.
 
 Uso:  converti.py ORIGINALI DESTINAZIONE [--segui]
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 VIDEO = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogm"}
 # Prima i pixel quadrati (i DVD non li hanno), poi la misura dello schermo.
-SCALE = "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=800:480:force_original_aspect_ratio=decrease:force_divisible_by=2"
+SCALE = "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=w='min(1024,iw)':h='min(600,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
 SETTLE = 60     # con --segui, secondi senza modifiche prima di considerare finita la copia di un file
 
 

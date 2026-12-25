@@ -30,10 +30,10 @@ local loaded, ready = nil, false        -- file caricato, e se la sua posizione 
 local note, toast = nil, nil
 local vol_t, toast_t, sub_t, idle_t, off_t, seek_t = 0, 0, 0, 0, 0, 0
 local subs, sub_at = {}, 1
-local serie_down, vol_down, vol_long    -- istante di pressione delle due manopole
+local serie_down, was_paused, vol_down, vol_long    -- istante di pressione delle due manopole
 local slide = 0
 local cut_path, cut_t                   -- dove si è interrotto l'ultimo link
-local opened_t, paused_t = 0, 0            -- quando è stato aperto il file, e quando è iniziata la pausa
+local opened_t, paused_t = 0, nil            -- quando è stato aperto il file, e quando è iniziata la pausa
 
 -- Nomi ------------------------------------------------------------------------------------------
 
@@ -54,9 +54,13 @@ local function last(s, pattern)
 end
 
 -- Dal percorso di un file ricava l'etichetta ("S01E05") e, se c'è, il titolo.
-local function describe(path)
-    local folder, name = path:match("^(.-)([^/]+)$")
-    name = name:gsub("%.%w+$", ""):gsub("%b[]", " ")
+local function describe(path, is_title)
+    local folder, name = "", path
+    if not is_title then
+        folder, name = path:match("^(.-)([^/]+)$")
+        name = name:gsub("%.%w+$", "")
+    end
+    name = name:gsub("%b[]", " ")
     if not name:find(" ") then name = name:gsub("[._]", " ") end
     local _, stop, s, e = last(name, "[Ss](%d+)%s*[Ee](%d+)")
     if not stop then _, stop, s, e = last(" " .. name .. " ", "%D(%d%d?)x(%d%d%d?)%D") if stop then stop = stop - 2 end end
@@ -73,8 +77,9 @@ local function describe(path)
         local i = title:find(junk)
         if i then title = title:sub(1, i - 1) end
     end
-    title = title:gsub("^[%s%-_:.]+", ""):gsub("[%s%-_:.]+$", "")
-    local label = s and ("S%02dE%02d"):format(tonumber(s), tonumber(e)) or ("Episodio %d"):format(tonumber(e))
+    title = title:gsub("^[%s%-_:./]+", ""):gsub("[%s%-_:.]+$", "")
+    local function num(d) return math.min(tonumber(d), 99999) end     -- numeri enormi fermerebbero Lua 5.2
+    local label = s and ("S%02dE%02d"):format(num(s), num(e)) or ("Episodio %d"):format(num(e))
     return label, title ~= "" and title or nil
 end
 
@@ -86,7 +91,7 @@ local function episode(x, i)
     if x.live then return "In diretta" end
     if not is_link(e) then return describe(e) end
     if x.titles[e] then
-        local label, title = describe(x.titles[e] .. ".m3u")
+        local label, title = describe(x.titles[e], true)
         if label ~= x.titles[e] then return label, title end
         return "Episodio " .. i, label
     end
@@ -138,7 +143,7 @@ local function collect(dir, rel, eps, lists, depth)
     end
 end
 
--- Legge i link di un file .m3u: { url =, title = }. Un link a un file video è un episodio, ogni altro è un canale.
+-- Legge i link di un file .m3u: { url =, title = }. Un link a un file video è un episodio, ogni altro è un canale (anche .ts, usato dalle dirette).
 local LINKS = { http = true, https = true, rtsp = true, rtmp = true, rtmps = true }
 local function read_list(path, eps, live)
     local f = io.open(path, "r")
@@ -150,8 +155,8 @@ local function read_list(path, eps, live)
             title = line:gsub('"[^"]*"', ""):match(",%s*(.+)$")
         elseif line ~= "" and not line:find("^#") then
             if LINKS[(line:match("^(%a+)://") or ""):lower()] then
-                local ext = line:gsub("[?#].*$", ""):match("%.(%w+)$") or ""
-                local to = VIDEO[ext:lower()] and eps or live
+                local ext = (line:gsub("[?#].*$", ""):match("%.(%w+)$") or ""):lower()
+                local to = VIDEO[ext] and ext ~= "ts" and eps or live
                 to[#to + 1] = { url = line, title = title }
             end
             title = nil
@@ -163,6 +168,8 @@ end
 local function index_of(name)
     for i, x in ipairs(shows) do if x.name == name then return i end end
 end
+
+local names = {}    -- nomi già usati nel menu
 
 -- Aggiunge al menu una serie (video e link a episodi) e i canali trovati nella stessa cartella.
 local function add(name, dir, eps, lists)
@@ -176,7 +183,8 @@ local function add(name, dir, eps, lists)
     end
     local function put(x)
         local n, base = 1, x.name
-        while index_of(x.name) do n = n + 1 x.name = base .. " " .. n end
+        while names[x.name] do n = n + 1 x.name = base .. " " .. n end
+        names[x.name] = true
         shows[#shows + 1] = x
     end
     if #eps > 0 then put { name = name, dir = dir, eps = eps, titles = titles } end
@@ -187,7 +195,7 @@ end
 
 local function scan()
     local chosen = shows[sel] and shows[sel].name
-    shows = {}
+    shows, names = {}, {}
     -- Direttamente nella cartella scelta: i video formano una serie sola, ogni .m3u è una voce a sé.
     local loose, lists = {}, {}
     collect(ROOT, "", loose, lists, 0)
@@ -273,6 +281,8 @@ end
 local function play(x)
     at, saved.ultima, mode, note = x.name, x.name, "play", nil
     preview:kill()
+    if x.live and paused_t and mp.get_time() - paused_t > 20 then loaded = nil end     -- riparte da adesso
+    paused_t = nil
     local m = memory(x)
     local i, t = current(x)
     m.file, m.t = x.eps[i], t
@@ -300,7 +310,10 @@ local function advance(broken)
             or broken and "Non riesco ad aprirlo: controlla link e rete" or "La trasmissione si è interrotta"
         return
     end
-    if x.eps[i] ~= m.file then i = i - 1 end     -- file cancellato: il successivo è già quello trovato
+    if x.eps[i] ~= m.file then     -- file cancellato: il successivo, se c'è, è già quello trovato
+        local found = i > 1 or not is_link(m.file) and key(x.eps[1]) > key(m.file)
+        i = found and i - 1 or #x.eps
+    end
     local label = broken and episode(x, i)
     m.file, m.t, m.dur = x.eps[i + 1] or x.eps[1], 0, nil
     if broken or i == #x.eps then
@@ -315,7 +328,10 @@ local function advance(broken)
     save_state()
 end
 
-mp.register_event("playback-restart", function() ready = loaded ~= nil and mp.get_property("path") == loaded end)
+mp.register_event("playback-restart", function()
+    local x = playing()     -- una diretta può essere un elenco che rimanda a un altro indirizzo
+    ready = loaded ~= nil and (mp.get_property("path") == loaded or x ~= nil and x.live == true)
+end)
 mp.register_event("end-file", function(e)
     if e.reason ~= "eof" and e.reason ~= "error" then return end
     if mode == "play" then advance(e.reason == "error") else loaded, ready = nil, false end
@@ -344,7 +360,9 @@ local function skip(d)
     scan()
     local x = playing()
     if not x then return end
-    local i = current(x) + d
+    local now = current(x)
+    if d > 0 and x.eps[now] ~= memory(x).file then now = now - 1 end     -- episodio cancellato: quello trovato è già il successivo
+    local i = now + d
     if i > #x.eps or x.live then return end
     local m = memory(x)
     m.file, m.t, m.dur = x.eps[math.max(1, i)], 0, nil
@@ -490,7 +508,7 @@ local function draw_menu(out)
     if t > 5 and m.dur then info = ("Riprendi %s, mancano %d min"):format(label, math.max(1, math.ceil((m.dur - t) / 60))) end
     local left = math.ceil(MENU_BACK - idle_t)
     draw_list(out, shows, sel, note or info, not x.live and (m.dur and t / m.dur or 0) or nil,
-        from_play and left <= MENU_WARN and "Torno all'episodio tra " .. left
+        from_play and playing() and left <= MENU_WARN and "Torno all'episodio tra " .. left
         or PC and "Invio per avviare, F per lo schermo intero" or "Gira per scorrere, premi per avviare")
 end
 
@@ -608,10 +626,8 @@ local function press()
         remember()
         save_state()
     elseif mode == "pause" then
-        mode = "play"
         local x = playing()
-        if x and x.live and mp.get_time() - paused_t > 20 then loaded = nil open(x, false) end   -- riparte da adesso
-        mp.set_property_bool("pause", false)
+        if x then play(x) else open_menu() end
     end
     draw()
 end
@@ -640,13 +656,13 @@ bind("RIGHT", "volume-su", function() volume(1) end)
 mp.add_forced_key_binding("ENTER", "serie-premi", function(e)
     if mode == "off" then return end
     if e.event == "press" then press()
-    elseif e.event == "down" then serie_down = mp.get_time()
+    elseif e.event == "down" then serie_down, was_paused = mp.get_time(), mp.get_property_bool("pause")
     elseif e.event == "up" and serie_down then
         local held = mp.get_time() - serie_down
         serie_down = nil
         if held <= HOLD then press() else
             idle_t = 0
-            mp.set_property_bool("pause", mode ~= "play")
+            mp.set_property_bool("pause", was_paused)
             draw()
         end
     end

@@ -18,7 +18,7 @@ Chi possiede la mini TV, seduto alla scrivania a 30-50 cm dallo schermo, spesso 
 Una piccola TV autonoma che riproduce in ordine gli episodi delle serie caricate in cartelle. Funziona se in un gesto si riprende a guardare.
 
 ## Operating Context
-Schermo da 5 pollici, 800x480, dentro un case stampato in 3D. Nessuna tastiera, nessun touch: solo due manopole rotative che si possono premere.
+Schermo da 7 pollici, 1024x600 (o da 5, 800x480), dentro un case stampato in 3D. Nessuna tastiera, nessun touch: solo due manopole rotative che si possono premere.
 
 ## Capabilities and Constraints
 - Le serie stanno in `MiniTV`, nella home, sia su PC sia su Raspberry. Una cartella per serie; il nome della cartella è il nome nel menu.

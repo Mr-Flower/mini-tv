@@ -1,12 +1,12 @@
 # Mini TV
 
-Una piccola TV da scrivania che riproduce in ordine gli episodi delle tue serie. Si accende, riprende da dove eri rimasto e si comanda con due manopole. Dentro ci sono un Raspberry Pi 4, uno schermo da 5 pollici e una cassa, in un case stampato in 3D.
+Una piccola TV da scrivania che riproduce in ordine gli episodi delle tue serie. Si accende, riprende da dove eri rimasto e si comanda con due manopole. Dentro ci sono un Raspberry Pi 4, uno schermo da 7 pollici e una cassa, in un case stampato in 3D.
 
 Lo stesso programma funziona anche su un PC Linux, come AppImage.
 
 <p>
-<img src="immagini/fronte.png" width="49%" alt="Il case visto da davanti: schermo, due manopole e griglia della cassa sul fianco">
-<img src="immagini/retro.png" width="49%" alt="Il case visto da dietro: quattro lamelle inclinate e la presa USB-C">
+<img src="immagini/fronte.png" width="49%" alt="Il case da 7 pollici visto da davanti: schermo e due manopole">
+<img src="immagini/retro.png" width="49%" alt="Il case da 7 pollici visto da dietro: quattro lamelle inclinate e la presa USB-C">
 </p>
 <p>
 <img src="immagini/menu.png" width="49%" alt="Il menu delle serie">
@@ -21,12 +21,12 @@ Lo stesso programma funziona anche su un PC Linux, come AppImage.
 | AppImage per PC | funziona, richiede `mpv` installato |
 | Conversione degli episodi | funziona, provata su un episodio vero |
 | Anteprima nel browser | completa |
-| Case | modellato, **mai stampato**: alcune misure sono provvisorie |
+| Case, da 7 e da 5 pollici | modellato, **mai stampato**: alcune misure sono provvisorie |
 | Raspberry: manopole, audio, avvio automatico, cartella di rete | da fare |
 
 ## Uso su PC
 
-Serve `mpv`. Scarica l'AppImage dalla pagina delle release, poi:
+Serve `mpv` 0.36 o successivo. Scarica l'AppImage dalla pagina delle release, poi:
 
 ```bash
 chmod +x MiniTV-x86_64.AppImage
@@ -77,8 +77,9 @@ http://server/serie/episodio2.mkv
 ```
 
 - Un link a un **file video** (`.mkv`, `.mp4`...) è un episodio: vanno in fila nell'ordine scritto e la posizione viene ricordata. Per riprendere a metà, il server deve permettere di saltare avanti nel file, come fanno di solito NAS e Jellyfin.
-- **Ogni altro link** è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
+- **Ogni altro link**, compresi quelli `.ts`, è un canale in diretta e diventa una voce del menu, con il nome scritto in `#EXTINF`. Se è l'unico della cartella prende il nome della cartella.
 - Un `.m3u` messo direttamente nella cartella principale prende il nome del file.
+- La posizione è legata al link: se cambia (nuovo server o nuova password), la serie riparte dal primo episodio.
 - I link possono contenere password: non condividere questi file.
 
 ## Come funziona la TV
@@ -103,18 +104,20 @@ conversione/converti.py ORIGINALI DESTINAZIONE           # converte ciò che man
 conversione/converti.py ORIGINALI DESTINAZIONE --segui   # e resta in attesa di nuovi episodi
 ```
 
-Produce H.265 a 8 bit, al massimo 800x480, audio AAC stereo, con tutte le lingue e i sottotitoli. Gli originali non vengono toccati. L'episodio di prova (24 minuti, 1080p) è passato da 762 a 114 MB: a quel peso su una scheda da 128 GB stanno circa 1000 episodi.
+Produce H.265 a 8 bit, al massimo 1024x600 (i video più piccoli non vengono ingranditi), audio AAC stereo, con tutte le lingue e i sottotitoli. Gli originali non vengono toccati. L'episodio di prova (24 minuti, 1080p) è passato da 762 a 157 MB: a quel peso su una scheda da 128 GB stanno circa 750 episodi.
 
 ## Hardware
 
 | Pezzo | Note |
 |---|---|
 | Raspberry Pi 4 | con alimentatore USB-C |
-| Waveshare 5inch DSI LCD, 800x480 | versione **base**: il case non è fatto per la (B) |
+| Waveshare 7inch DSI LCD **(C)**, 1024x600 | il case non è fatto per le altre versioni. Per il 5 pollici: Waveshare 5inch DSI LCD base, 800x480 |
 | 2 encoder rotativi KY-040 | con pulsante |
 | Amplificatore I2S MAX98357A | |
 | Cassa 20x40 mm, 4 ohm 3 W | spessore massimo 8 mm |
-| microSD | 128 GB bastano per circa 1000 episodi convertiti |
+| microSD | 128 GB bastano per circa 750 episodi convertiti |
+| Contrappesi adesivi per cerchioni | circa 400 g, per la stabilità |
+| 4 gommini adesivi da 10 mm | sotto il piede |
 | Prolunga USB-C da pannello | corta, con spinotto compatto ad angolo |
 
 ### Collegamenti previsti (non ancora provati)
@@ -125,16 +128,19 @@ Produce H.265 a 8 bit, al massimo 800x480, audio AAC stereo, con tutte le lingue
 | Encoder volume | CLK 22, DT 23, SW 24 | 3,3 V |
 | MAX98357A | BCLK 18, LRC 19, DIN 21 | 5 V |
 
-Il pulsante della manopola serie è sul GPIO 3 perché quel pin può riaccendere la Raspberry spenta.
+Il pulsante della manopola serie è sul GPIO 3 perché quel pin può riaccendere la Raspberry spenta. **Con lo schermo da 7 pollici è in conflitto**: la configurazione ufficiale usa i GPIO 2 e 3 (I2C1) per lo schermo. Prima di collegarlo va scelto un altro pin, e un altro modo per riaccendere.
 
 ## Case
 
-Modello parametrico in [build123d](https://github.com/gumyr/build123d), `case/case.py`. Misura circa 160 x 89 x 50 mm, senza piede e manopole. Si chiude a incastro, senza viti, con feritoie a 45° contro la polvere e un piede unico.
+Modello parametrico in [build123d](https://github.com/gumyr/build123d), `case/case.py`. Senza piede e manopole misura circa 229 x 120 x 51 mm nella versione da 7 pollici e 160 x 89 x 50 mm in quella da 5. Lo schermo da 7 pollici segue il modello 3D ufficiale di Waveshare; il frontale copre la cornice nera del vetro e lascia vedere solo l'immagine. Si chiude a incastro, senza viti, con feritoie a 45° contro la polvere. Il piede è un basamento basso dai lati tondi, che non sporge dalla sagoma del case e ha sotto le sedi per quattro gommini adesivi da 10 mm.
+
+**Servono circa 400 g di pesi adesivi** sul fondo del guscio, dietro lo schermo: senza, premendo la manopola in alto la TV può ribaltarsi. Con i pesi regge circa 4 N, calcolati e non provati.
 
 ```bash
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r case/requirements.txt
-.venv/bin/python case/case.py      # crea STEP e STL in case/out/
+.venv/bin/python case/case.py      # 7 pollici: STEP e STL in case/out/7
+.venv/bin/python case/case.py 5    # 5 pollici: in case/out/5
 ```
 
 Lo script controlla da solo collisioni e spazi minimi di montaggio. Gli STL sono già orientati per la stampa; il materiale previsto è il PETG.
@@ -161,7 +167,7 @@ A montaggio finito controlla la temperatura con `vcgencmd measure_temp`: sotto i
 ## Sviluppo
 
 ```bash
-python3 tv/test_minitv.py             # circa due minuti, richiede mpv e ffmpeg
+python3 tv/test_minitv.py             # circa tre minuti, richiede mpv e ffmpeg
 python3 conversione/test_converti.py
 tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 ```
@@ -170,24 +176,25 @@ tv/appimage/crea.sh APPIMAGETOOL RUNTIME
 
 - [ ] Collegare le manopole e tradurle nei comandi del programma
 - [ ] Audio I2S
-- [ ] Avvio automatico e spegnimento della Raspberry
+- [ ] Avvio automatico e spegnimento della Raspberry (serve Raspberry Pi OS basato su Debian 13: la 12 ha un mpv troppo vecchio)
 - [ ] Cartella di rete `MiniTV` per caricare gli episodi via Wi-Fi
 - [ ] Verificare fluidità e temperatura sulla Pi 4
 - [ ] Stampare e provare il case
 
 ### Versione 2
 
-- [ ] Decidere lo schermo da 7 pollici: modello, risoluzione, misure
+- [x] Schermo da 7 pollici: Waveshare 7inch DSI LCD (C)
 - [ ] Rendere il case più riconoscibile, con una forma tutta sua
+- [ ] Scegliere pin e riaccensione della manopola serie (GPIO 3 è occupato dallo schermo)
 - [ ] Case parametrico nelle quattro versioni:
 
 | | Raspberry Pi 4 | Raspberry Pi 5 |
 |---|---|---|
 | **5 pollici** | modellato, da stampare | da fare |
-| **7 pollici** | da fare | da fare |
+| **7 pollici** | modellato, da stampare | da fare |
 
 - [ ] Per la Pi 5 verificare cavo DSI (connettore diverso), posizione delle porte, calore e alimentatore
-- [ ] Per il 7 pollici adattare la risoluzione in `converti.py`, se lo schermo supera 800x480
+- [x] Conversione fino a 1024x600, per il 7 pollici
 
 ### Pubblicazione
 

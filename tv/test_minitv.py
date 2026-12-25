@@ -238,12 +238,22 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.close()
     m = json.loads(tv.state.read_text())["serie"]["Serie"]
     assert m["file"] == "Serie - S01E04.mkv" and m["t"] >= 12, m
+    # L'ultimo episodio cancellato mentre lo si guarda: la serie è finita, non ricomincia da sola.
+    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").chmod(0o644)
+    tv = Tv(tmp, **pc)
+    tv.tap("ENTER", 1)
+    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").unlink()
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(2.5)
+    assert tv.file() == "Serie - S01E01.mkv" and tv.get("pause"), tv.file()
+    tv.close()
 
     # File .m3u: elenco di episodi, canale in diretta, link che non risponde.
     web, liste = Path(tmp, "web"), Path(tmp, "liste")
     for n in (1, 2):
         clip(web / f"6443{n}.mkv", 20)
     (web / "tv").mkdir()
+    (web / "diretta.ts").write_bytes((web / "64431.mkv").read_bytes())
     http = serve(web)
     base = f"http://127.0.0.1:{http.server_port}"
     hls = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "quiet", "-re", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=10", "-c:v", "libx264", "-preset", "ultrafast", "-g", "10",
@@ -251,6 +261,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         for name, text in {
             "Canale/canale.m3u": f"{base}/tv/live.m3u8\n",
+            "Zeta/canale.m3u": f"{base}/diretta.ts\n",
             "Rotto/x.m3u": f"{base}/manca.mkv\n",
             "Serie/episodi.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Serie - S01E01 - Uno\r\n{base}/64431.mkv\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
         }.items():
@@ -265,8 +276,16 @@ with tempfile.TemporaryDirectory() as tmp:
         tv.tap("d")
         tv.tap("DOWN", 0.6)
         assert not tv.get("pause"), "la diretta va avanti dietro il menu"
+        tv.hold("ENTER", 0.9)
+        assert not tv.get("pause"), "anche dopo uno spegnimento annullato"
         tv.tap("ENTER", 2)
         assert not tv.get("pause")
+        tv.tap("ENTER")
+        first = tv.get("playlist/0/id")
+        time.sleep(20.5)
+        tv.tap("DOWN", 0.6)
+        tv.tap("ENTER", 3)
+        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "dopo una pausa lunga riparte da adesso, anche dal menu"
         tv.tap("DOWN", 0.6)
         tv.tap("DOWN", 0.6)
         assert tv.get("path") is None
@@ -286,7 +305,12 @@ with tempfile.TemporaryDirectory() as tmp:
         tv = Tv(tmp, liste, **pc)
         tv.tap("ENTER", 1.5)
         assert tv.file() == "64432.mkv" and 11 <= tv.get("time-pos") < 16, "riprende dallo stesso episodio e minuto"
+        tv.tap("DOWN", 0.6)
+        tv.tap("DOWN", 0.6)
+        tv.tap("ENTER", 2)
+        assert tv.file() == "diretta.ts"
         tv.close()
+        assert json.loads(tv.state.read_text())["serie"]["Zeta"].get("dur") is None, "un link .ts è una diretta"
     finally:
         hls.kill()
         hls.wait()

@@ -474,10 +474,16 @@ end
 -- the launcher restores it, because from here, while the window is opening, mpv can pick the wrong monitor.
 local function full_screen()
     local on = not mp.get_property_bool("fullscreen")
-    if on then mp.set_property("fs-screen-name", "") end
-    mp.set_property_bool("fullscreen", on)
     saved.monitor = on and (mp.get_property_native("display-names") or {})[1] or nil
+    mp.set_property_bool("fullscreen", on)
     save_state()
+end
+
+-- The name must reach mpv well before full screen is asked for: together, it can still use the old one.
+-- Never empty: on Wayland mpv would then go to the first monitor in its list.
+local function follow_monitor()
+    local name = (mp.get_property_native("display-names") or {})[1]
+    if name and not mp.get_property_bool("fullscreen") then mp.set_property("fs-screen-name", name) end
 end
 
 local function change_scale()
@@ -873,6 +879,8 @@ if PC then
     for _, k in ipairs { "a", "A" } do bind(k, "back-" .. k, function() seek(-10) end) end
     for _, k in ipairs { "d", "D" } do bind(k, "forward-" .. k, function() seek(10) end) end
     for _, k in ipairs { "f", "F", "F11", "MBTN_LEFT_DBL" } do bind(k, "full-screen-" .. k, full_screen, true) end
+    mp.observe_property("display-names", "native", follow_monitor)
+    mp.observe_property("fullscreen", "bool", follow_monitor)
     for _, k in ipairs { "z", "Z" } do bind(k, "picture-" .. k, change_scale, true) end
     bind("ESC", "quit", function()
         -- The monitor is still remembered: only F forgets it

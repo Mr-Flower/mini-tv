@@ -44,7 +44,7 @@ Series go in the `MiniTV` folder in your home directory, created on first launch
 | A D | back and forward 10 seconds (PC only) |
 | Page Up, Page Down | previous and next episode (PC only) |
 | Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel (PC only) |
-| F, F11, double click | full screen: next time it reopens the same way, on the same monitor. Press again to go back to a window (PC only) |
+| F, F11, double click | full screen on the monitor the window is on: next time it reopens the same way, on the same monitor. Press again to go back to a window (PC only) |
 | Esc | leave full screen, then quit; next time it still reopens in full screen |
 
 From source: `tv/minitv` starts the TV version, `MINITV_PC=1 tv/minitv` the PC one. Both accept a different folder as the first argument.

@@ -23,6 +23,8 @@ A 7-inch, 1024x600 screen (or 5-inch, 800x480) inside a 3D-printed case. No keyb
 - Series knob: turn to scroll, press to play or pause, hold to turn off.
 - Turning the series knob during an episode opens the menu and pauses; after 15 seconds without input the episode resumes.
 - Volume knob: turn to adjust, press to mute, hold to choose the subtitles and, pressing again, the audio. In the menu, turn to choose the episode and hold to choose the language.
+- Optional, off by default: after 1, 2 or 3 episodes in a row without input (3 hours for a live channel) it pauses and asks "Are you still watching?"; pressing the series knob carries on, and after 5 minutes with no answer it turns off. It is set with the T key: on the TV this is done once, with a keyboard plugged in.
+- H shows all the keys on screen, for whoever has a keyboard.
 - Series and episode only change when confirmed. Episodes play one after another; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio.
 - The interface is in English by default, and can be switched to Italian, French, Spanish or German.

@@ -472,6 +472,17 @@ with tempfile.TemporaryDirectory() as tmp:
         tv.tap("UP", 1.5)
         assert tv.file() == "64432.mkv" and tv.get("pause") and tv.get("time-pos") > 5, "without a saved frame the real point is loaded"
         tv.close()
+        # A live channel has no episodes to count: it asks after a while.
+        Path(tmp, "one").mkdir()
+        Path(tmp, "one", "x.m3u").write_text(f"{base}/live.ts\n")
+        (Path(tmp) / "state.json").write_text(json.dumps({"series": {}, "ask": 1}))
+        tv = Tv(tmp, Path(tmp, "one"), MINITV_ASK="4")
+        tv.tap("ENTER", 2)
+        assert not tv.get("pause")
+        time.sleep(3)
+        assert tv.get("pause"), "asks"
+        tv.p.wait(timeout=10)
+        tv.close()
         # A channel name comes from the list: it must not be able to write outside the state folder.
         inside = Path(tmp, "a", "b")
         inside.mkdir(parents=True)
@@ -510,6 +521,66 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.file() == "64432.mkv", tv.file()
     tv.close()
     http.shutdown()
+
+    # When set to three, after three episodes with no input it asks before the fourth; a press carries on, no answer turns it off.
+    for n in range(1, 10):
+        clip(Path(tmp, "many", "Long", f"0{n}.mkv"), 2)
+    (Path(tmp) / "state.json").write_text(json.dumps({"series": {}, "ask": 3}))
+    tv = Tv(tmp, Path(tmp, "many"), MINITV_ASK="8")
+    tv.tap("ENTER", 10)
+    assert tv.file() == "04.mkv" and tv.get("pause") and tv.get("time-pos") < 0.5, tv.file()
+    tv.tap("ENTER", 1)
+    assert tv.file() == "04.mkv" and not tv.get("pause"), "a press carries on"
+    tv.p.wait(timeout=30)
+    tv.close()
+    m = json.loads(tv.state.read_text())["series"]["Long"]
+    assert m["file"] == "07.mkv" and m["t"] < 0.5, m
+    # At first it never asks. T changes the number of episodes, from the menu or while watching, and it is remembered.
+    (Path(tmp) / "state.json").write_text(json.dumps({"series": {"Long": {"t": 0}}}))
+    tv = Tv(tmp, Path(tmp, "many"))
+    tv.tap("ENTER", 10)
+    assert tv.file() > "04.mkv" and not tv.get("pause"), "never asks: " + tv.file()
+    tv.tap("t", 4)
+    assert tv.get("pause"), "asks after one"
+    tv.tap("DOWN")
+    for want in 2, 3, 0, 1:
+        tv.tap("t", 0.2)
+        assert json.loads(tv.state.read_text())["ask"] == want
+    tv.close()
+    tv = Tv(tmp, Path(tmp, "many"))
+    tv.tap("ENTER", 5)
+    assert tv.get("pause"), "remembered"
+    tv.close()
+
+    # While it asks, seeking does nothing; choosing never takes the question away. T in the menu starts the 15 seconds again.
+    (Path(tmp) / "state.json").write_text(json.dumps({"series": {}, "ask": 3}))
+    tv = Tv(tmp, Path(tmp, "many"), MINITV_ASK="5", MINITV_PC="1")
+    tv.tap("ENTER", 8)
+    assert tv.file() == "04.mkv" and tv.get("pause")
+    tv.tap("d")
+    assert tv.get("time-pos") < 0.5, "no seeking behind the question"
+    tv.tap("t", 7)
+    assert tv.p.poll() is None and tv.get("pause"), "never: it does not turn off"
+    tv.close()
+    tv = Tv(tmp, choice)
+    tv.tap("ENTER")
+    tv.tap("DOWN", 12)
+    tv.tap("t", 6)
+    assert tv.get("pause"), "the 15 seconds start again"
+    tv.close()
+
+    # H shows the keys and stops the episode; H again or Esc goes back to it, without quitting.
+    tv = Tv(tmp, choice)
+    tv.tap("ENTER")
+    for close in "h", "ESC":
+        tv.tap("h")
+        assert tv.get("pause")
+        tv.tap(close)
+        assert tv.p.poll() is None and not tv.get("pause"), close
+    tv.tap("DOWN")
+    tv.tap("h", 16)
+    assert tv.get("pause"), "the menu waits while the keys are shown"
+    tv.close()
 
     # On the TV the PC keys do nothing.
     tv = Tv(tmp, series)

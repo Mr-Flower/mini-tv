@@ -22,6 +22,9 @@ local T = LANGUAGES[1]                  -- texts in the current language
 
 local MENU_BACK, MENU_WARN = 15, 5      -- seconds without input before returning to the episode
 local HOLD, HOLD_OFF = 0.4, 2           -- long press, and how long it takes to turn off
+-- "Are you still watching?": after some episodes in a row with no input (1 to 3, chosen with T; 0, the default, is never) or, for a live channel, some seconds.
+local TEST = tonumber(os.getenv("MINITV_ASK") or "")     -- the tests shorten the seconds
+local ASK_LIVE, ASK_OFF = TEST or 3 * 3600, TEST or 5 * 60     -- the last one: no answer, turns off
 local BACK, LONG_PAUSE = 5, 60          -- seconds repeated when resuming, after a pause at least this long
 
 local shows = {}                        -- { name =, dir =, eps = { relative paths or links }, titles = { [link] = title }, live = }
@@ -37,6 +40,9 @@ local kind, subs, sub_at = "sub", {}, 1      -- open panel: "sub" (subtitles), "
 local series_down, was_paused, vol_down, vol_long    -- when each knob was pressed
 local slide = 0
 local cut_path, cut_t                   -- where the last link was cut off
+local touched, alone = mp.get_time(), 0     -- last time a knob or a key was used, and episodes finished since then
+local help                              -- the keys are on screen: the mode H was pressed in
+local asked_t                           -- when "Are you still watching?" appeared
 local opened_t, paused_t = 0, nil            -- when the file was opened, and when the pause started
 
 -- Names -----------------------------------------------------------------------------------------------
@@ -392,6 +398,7 @@ end
 
 local function open_menu()
     store()
+    asked_t = nil
     from_play, note, pick, sub_t, idle_t = mode == "play", nil, nil, 0, 0
     mode = "menu"
     local x = playing()
@@ -406,11 +413,19 @@ local function play(x)
     at, saved.last, mode, note, pick = x.name, x.name, "play", nil, nil
     preview:kill()
     if x.live and paused_t and mp.get_time() - paused_t > 20 then loaded = nil end     -- jumps back to now
-    paused_t = nil
+    paused_t, asked_t = nil, nil
     local m = memory(x)
     local i, t = current(x)
     m.file, m.t = x.eps[i], t
     open(x, false, away and not x.live and t > 0 and BACK or nil)
+end
+
+local function ask_after() return type(saved.ask) == "number" and saved.ask or 0 end
+
+-- A pause with a question: the series knob resumes as usual.
+local function ask()
+    mode, paused_t, asked_t, sub_t = "pause", mp.get_time(), mp.get_time(), 0
+    mp.set_property_bool("pause", true)
 end
 
 -- Moves to the next episode; at the end of the series goes back to the first one and to the menu.
@@ -446,8 +461,11 @@ local function advance(broken)
         note = broken and T.skipped:format(label) or T.finished
     else
         play(x)
-        local next_label, title = episode(x, i + 1)
-        toast, toast_t = next_label .. ", " .. (title or x.name), 4
+        alone = alone + 1
+        if ask_after() > 0 and alone >= ask_after() then ask() else
+            local next_label, title = episode(x, i + 1)
+            toast, toast_t = next_label .. ", " .. (title or x.name), 4
+        end
     end
     save_state()
 end
@@ -465,7 +483,7 @@ end)
 
 local function seek(secs)
     local x = playing()
-    if mode ~= "play" and mode ~= "pause" or x and x.live then return end
+    if mode ~= "play" and mode ~= "pause" or asked_t or x and x.live then return end
     mp.commandv("seek", secs, "relative+exact")
     seek_t = 2
 end
@@ -729,6 +747,19 @@ local function draw_full(out, title, lines)
     end
 end
 
+-- On the TV only the first ones work.
+local function draw_help(out)
+    out[#out + 1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, INK, 1)
+    out[#out + 1] = text(T.keys, 56, 42, 30, true)
+    for i, k in ipairs { "↑ ↓", T.key_enter, "← →", "M", "T", "Esc", PC and "A  D", T.key_page, "Z", "F" } do
+        local y = 56 + i * 36
+        local s, px = fit(T.help[i], 23, 17, 560, false)
+        out[#out + 1] = text(k, 56, y, 23, true)
+        out[#out + 1] = text(s, 200, y, px, false)
+    end
+    out[#out + 1] = text(T.help_close, 56, 450, 21, false, SOFT)
+end
+
 local function draw()
     local out, held = {}, series_down and mp.get_time() - series_down or 0
     -- With no video open, mpv leaves the remains of the previous one on screen
@@ -739,12 +770,16 @@ local function draw()
     elseif held > HOLD then
         draw_full(out, T.hold, T.hold_text)
         track(out, 56, 300, 688, 16, (held - HOLD) / (HOLD_OFF - HOLD))
+    elseif help then draw_help(out)
     else
         if mode == "menu" and #shows == 0 and PC then
             draw_full(out, T.empty, { T.empty_pc, ROOT, T.empty_end })
         elseif mode == "menu" and #shows == 0 then
             draw_full(out, T.empty, { T.empty_tv[1], T.empty_tv[2], T.empty_end })
         elseif mode == "menu" then draw_menu(out)
+        elseif asked_t then
+            local left = math.ceil((math.max(touched, asked_t) + ASK_OFF - mp.get_time()) / 60)
+            draw_full(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(1, left)) })
         elseif mode == "pause" or seek_t > 0 then draw_pause(out)
         elseif mode == "play" and not ready and mp.get_time() - opened_t > 1 then
             panel(out, 24, 202, width(T.connecting, 28, true) + 56, 76)
@@ -758,13 +793,13 @@ local function draw()
             out[#out + 1] = text(name, 52, 62, px, true)
             track(out, 188, 56, 480, 12, mute and 0 or vol / 100)
             out[#out + 1] = text(tostring(vol), 748, 62, 28, true, TEXT, 6)
-        elseif toast_t > 0 and mode ~= "menu" then
+        elseif toast_t > 0 and (mode ~= "menu" or #shows == 0) then
             local s, px = fit(toast, 27, 22, 696, true)
             panel(out, 24, 24, width(s, px, true) + 56, 76)
             out[#out + 1] = text(s, 52, 62, px, true)
         end
     end
-    local live = (mode == "play" or mode == "pause") and held <= HOLD
+    local live = (mode == "play" or mode == "pause") and held <= HOLD and not asked_t and not help
     mp.set_property_bool("sub-visibility", live)
     mp.set_property_number("sub-pos", (mode == "pause" or seek_t > 0) and 67 or 100)   -- above the pause panel
     local data = table.concat(out, "\n")
@@ -845,13 +880,41 @@ end
 local function quit() store() mp.command("quit") end
 mp.add_forced_key_binding("CLOSE_WIN", "close", quit)
 
-local function bind(k, name, fn, once) mp.add_forced_key_binding(k, name, fn, { repeatable = not once }) end
+local function turn_off()
+    store()
+    series_down, mode, off_t = nil, "off", 0
+end
+
+local function touch() touched, alone, help, idle_t = mp.get_time(), 0, nil, 0 end
+
+-- H stops the episode while the keys are shown; H again or Esc goes back to it, any other key does its own job.
+local function show_help()
+    local was = help
+    touch()
+    if mode == "off" then return end
+    if not was then
+        was = mode
+        if mode == "play" then sub_t = 0 press() end
+        help = was
+    elseif was == "play" and mode == "pause" then press() end
+    draw()
+end
+for _, k in ipairs { "h", "H" } do mp.add_forced_key_binding(k, "help-" .. k, show_help) end
+
+local function bind(k, name, fn, once)
+    mp.add_forced_key_binding(k, name, function()
+        if help and k == "ESC" then return show_help() end
+        touch()
+        fn()
+    end, { repeatable = not once })
+end
 bind("UP", "series-up", function() turn(-1) end)
 bind("DOWN", "series-down", function() turn(1) end)
 bind("LEFT", "volume-down", function() volume(-1) end)
 bind("RIGHT", "volume-up", function() volume(1) end)
 
 mp.add_forced_key_binding("ENTER", "series-press", function(e)
+    touch()
     if mode == "off" then return end
     if e.event == "press" then press()
     elseif e.event == "down" then series_down, was_paused = mp.get_time(), mp.get_property_bool("pause")
@@ -867,6 +930,7 @@ mp.add_forced_key_binding("ENTER", "series-press", function(e)
 end, { complex = true })
 
 mp.add_forced_key_binding("m", "volume-press", function(e)
+    touch()
     if e.event == "press" then volume(0)
     elseif e.event == "down" then vol_down, vol_long = mp.get_time(), false
     elseif e.event == "up" and vol_down then
@@ -874,6 +938,17 @@ mp.add_forced_key_binding("m", "volume-press", function(e)
         if not vol_long then volume(0) end
     end
 end, { complex = true })
+
+-- Not on the knobs: on the TV it is set once, with a keyboard plugged in.
+local function change_ask()
+    if mode == "off" then return end
+    saved.ask = (ask_after() + 1) % 4
+    local s = T.auto:format(saved.ask == 0 and T.never or saved.ask == 1 and T.after_one or T.after:format(saved.ask))
+    if saved.ask == 0 then asked_t = nil end     -- an ordinary pause is left
+    if mode == "menu" and #shows > 0 then note = s else toast, toast_t, sub_t, vol_t = s, 2, 0, 0 end
+    save_state()
+end
+for _, k in ipairs { "t", "T" } do bind(k, "ask-" .. k, change_ask, true) end
 
 if PC then
     for _, k in ipairs { "a", "A" } do bind(k, "back-" .. k, function() seek(-10) end) end
@@ -905,15 +980,17 @@ mp.add_periodic_timer(0.05, function()
     if series_down and now - series_down > HOLD then
         remember()
         mp.set_property_bool("pause", true)
-        if now - series_down >= HOLD_OFF then
-            store()
-            series_down, mode, off_t = nil, "off", 0
-        end
+        if now - series_down >= HOLD_OFF then turn_off() end
     end
+    if asked_t and mode == "pause" and now - math.max(touched, asked_t) >= ASK_OFF then turn_off() end
     if mode == "play" then
         remember()
         if now - saved_at > 10 then saved_at = now save_state() end
         local x = playing()
+        if x and x.live and ask_after() > 0 and now - touched >= ASK_LIVE then
+            store()
+            ask()
+        end
         if x and not x.live and ready and bar_n < math.huge and now > bar_t and memory(x).scale ~= "original" then
             check_bars(x)
         end
@@ -925,7 +1002,7 @@ mp.add_periodic_timer(0.05, function()
             scanned_at = mp.get_time() + math.max(5, 50 * (mp.get_time() - now))
             if first and #shows > 0 then preview:resume() end
         end
-        if from_play then
+        if from_play and not help then
             idle_t = idle_t + dt
             local x = playing()
             if idle_t >= MENU_BACK and x then play(x) end

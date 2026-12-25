@@ -3,7 +3,7 @@
 # Without a folder it uses MiniTV in the home directory, created on first launch.
 # Keys: up/down scroll, Enter plays or pauses (held: turns off),
 #       left/right volume (in the menu: episode), M mutes (held: subtitles, pressed again: audio;
-#       held in the menu: language), Esc quits.
+#       held in the menu: language), T episodes before "Are you still watching?", H shows the keys, Esc quits.
 # With MINITV_PC=1 (AppImage): A/D back and forward 10 seconds, Page Up/Down previous and
 #       next episode, F or double click full screen, Z how the picture fits the screen.
 here=$(dirname "$(readlink -f "$0")")

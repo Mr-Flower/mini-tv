@@ -1,7 +1,9 @@
-"""Prova il programma della TV con mpv e serie finte. Uso: python3 test_minitv.py"""
+"""Tests the TV program with mpv and fake series. Usage: python3 test_minitv.py"""
 import atexit
 import json
 import os
+import re
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -14,12 +16,12 @@ HERE = Path(__file__).parent
 
 
 class Tv:
-    def __init__(self, tmp, serie=None, **extra):
+    def __init__(self, tmp, folder=None, **extra):
         self.sock = f"{tmp}/mpv.sock"
         Path(self.sock).unlink(missing_ok=True)
-        self.state = Path(tmp, "stato.json")
-        env = {**os.environ, "MINITV_STATO": str(self.state), **extra}
-        self.p = subprocess.Popen([HERE / "minitv", *([serie] if serie else []), "--vo=null", "--ao=null", f"--input-ipc-server={self.sock}"],
+        self.state = Path(tmp, "state.json")
+        env = {**os.environ, "MINITV_STATE": str(self.state), **extra}
+        self.p = subprocess.Popen([HERE / "minitv", *([folder] if folder else []), "--vo=null", "--ao=null", f"--input-ipc-server={self.sock}"],
                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         atexit.register(self.p.kill)
         self.s = socket.socket(socket.AF_UNIX)
@@ -64,7 +66,7 @@ class Tv:
 
 
 def serve(folder):
-    """Server web che permette di saltare avanti nei file, come fanno NAS e Jellyfin."""
+    """Web server that allows seeking within files, like NAS devices and Jellyfin do."""
     class Files(BaseHTTPRequestHandler):
         def do_GET(self):
             try:
@@ -79,8 +81,8 @@ def serve(folder):
                 self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
             self.end_headers()
             try:
-                # "tagliato": il server cade dopo un terzo del file
-                self.wfile.write(data[start:len(data) // 3 if "tagliato" in self.path else None])
+                # "cut": the server drops after a third of the file
+                self.wfile.write(data[start:len(data) // 3 if "cut" in self.path else None])
             except OSError:
                 pass
 
@@ -95,30 +97,30 @@ def serve(folder):
 def clip(path, secs=30, audio=("und",)):
     path.parent.mkdir(parents=True, exist_ok=True)
     srt = path.with_suffix(".tmp")
-    srt.write_text(f"1\n00:00:00,000 --> 00:{secs // 60:02}:{secs % 60:02},000\nCiao\n")
+    srt.write_text(f"1\n00:00:00,000 --> 00:{secs // 60:02}:{secs % 60:02},000\nHello\n")
     voices = [a for i, lang in enumerate(audio) for a in ("-map", "1", f"-metadata:s:a:{i}", f"language={lang}")]
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=10:d={secs}", "-f", "lavfi", "-i", f"sine=d={secs}",
-                    "-f", "srt", "-i", srt, "-f", "srt", "-i", srt, "-map", "0", *voices, "-map", "2", "-map", "3", "-metadata:s:s:0", "title=Cartelli", "-metadata:s:s:1",
+                    "-f", "srt", "-i", srt, "-f", "srt", "-i", srt, "-map", "0", *voices, "-map", "2", "-map", "3", "-metadata:s:s:0", "title=Signs", "-metadata:s:s:1",
                     "language=ita", "-disposition:s:0", "default", "-c:v", "libx264", "-preset", "ultrafast", path], check=True)
     srt.unlink()
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    serie = Path(tmp, "serie")
-    clip(serie / "Anime" / "Anime - S01E02 - Secondo.mkv")
-    clip(serie / "Anime" / "Anime - S01E10 - Decimo.mkv")
-    clip(serie / "Anime" / "Anime - S01E01 - Primo.mkv", 4)
-    clip(serie / "Lupin" / "Stagione 1" / "1x01.mkv")
-    (serie / "Rotta").mkdir()
-    (serie / "Rotta" / "01.mkv").write_bytes(b"rovinato")
-    clip(serie / "Rotta" / "02.mkv")
+    series = Path(tmp, "series")
+    clip(series / "Anime" / "Anime - S01E02 - Second.mkv")
+    clip(series / "Anime" / "Anime - S01E10 - Tenth.mkv")
+    clip(series / "Anime" / "Anime - S01E01 - First.mkv", 4)
+    clip(series / "Lupin" / "Season 1" / "1x01.mkv")
+    (series / "Ruined").mkdir()
+    (series / "Ruined" / "01.mkv").write_bytes(b"damaged")
+    clip(series / "Ruined" / "02.mkv")
 
-    tv = Tv(tmp, serie)
-    assert tv.file() == "Anime - S01E01 - Primo.mkv" and tv.get("pause"), "menu con anteprima ferma"
+    tv = Tv(tmp, series)
+    assert tv.file() == "Anime - S01E01 - First.mkv" and tv.get("pause"), "menu with a still preview"
     tv.tap("ENTER", 1)
-    assert not tv.get("pause") and tv.get("current-tracks/sub/title") == "Cartelli"
+    assert not tv.get("pause") and tv.get("current-tracks/sub/title") == "Signs"
     time.sleep(4.5)
-    assert tv.file() == "Anime - S01E02 - Secondo.mkv" and not tv.get("pause"), "dopo l'1 viene il 2: " + tv.file()
+    assert tv.file() == "Anime - S01E02 - Second.mkv" and not tv.get("pause"), "after 1 comes 2: " + tv.file()
     v = tv.get("volume")
     tv.tap("RIGHT")
     tv.tap("m")
@@ -126,7 +128,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("LEFT")
     assert tv.get("volume") == v and not tv.get("mute")
     tv.hold("m", 0.8)
-    assert not tv.get("mute"), "tenere premuto non mette il muto"
+    assert not tv.get("mute"), "holding does not mute"
     tv.tap("RIGHT")
     assert tv.get("current-tracks/sub/lang") == "ita" and tv.get("volume") == v
     tv.tap("m")
@@ -135,43 +137,43 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.get("pause")
     t = tv.get("time-pos")
 
-    # Il menu mostra le altre serie ma cambia solo su conferma, e senza tocchi torna all'episodio.
+    # The menu shows the other series but only changes when confirmed, and without input returns to the episode.
     tv.tap("DOWN")
     tv.tap("DOWN", 1)
     assert tv.file() == "1x01.mkv" and tv.get("pause")
     tv.tap("UP", 1)
-    assert tv.file() == "Anime - S01E02 - Secondo.mkv" and abs(tv.get("time-pos") - t) < 0.5, "ripresa al punto giusto"
+    assert tv.file() == "Anime - S01E02 - Second.mkv" and abs(tv.get("time-pos") - t) < 0.5, "resumes at the right point"
     tv.tap("ENTER", 0.5)
     assert not tv.get("pause")
     tv.tap("DOWN")
     tv.tap("DOWN", 1)
     assert tv.file() == "1x01.mkv"
     time.sleep(15)
-    assert tv.file() == "Anime - S01E02 - Secondo.mkv" and not tv.get("pause"), "torna da solo"
+    assert tv.file() == "Anime - S01E02 - Second.mkv" and not tv.get("pause"), "returns by itself"
 
     tv.hold("ENTER", 0.9)
-    assert not tv.get("pause"), "spegnimento annullato"
+    assert not tv.get("pause"), "turning off cancelled"
     tv.cmd("set_property", "time-pos", 12)
     time.sleep(0.5)
     tv.hold("ENTER", 2.3)
     tv.p.wait(timeout=5)
     tv.close()
     s = json.loads(tv.state.read_text())
-    assert s["ultima"] == "Anime" and 12 <= s["serie"]["Anime"]["t"] < 14, s
+    assert s["last"] == "Anime" and 12 <= s["series"]["Anime"]["t"] < 14, s
 
-    # Riaccensione: stessa serie, stesso punto, stessi sottotitoli.
-    tv = Tv(tmp, serie)
-    assert tv.file() == "Anime - S01E02 - Secondo.mkv" and tv.get("time-pos") > 11.5
+    # Back on: same series, same point, same subtitles.
+    tv = Tv(tmp, series)
+    assert tv.file() == "Anime - S01E02 - Second.mkv" and tv.get("time-pos") > 11.5
     tv.tap("ENTER")
-    assert tv.get("current-tracks/sub/lang") == "ita" and 6.5 < tv.get("time-pos") < 10, "dopo una riaccensione ripete 5 secondi"
+    assert tv.get("current-tracks/sub/lang") == "ita" and 6.5 < tv.get("time-pos") < 10, "repeats 5 seconds after being turned back on"
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
-    assert tv.file() == "Anime - S01E10 - Decimo.mkv" and tv.get("current-tracks/sub/lang") == "ita"
+    assert tv.file() == "Anime - S01E10 - Tenth.mkv" and tv.get("current-tracks/sub/lang") == "ita"
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
-    assert tv.get("pause") and tv.file() == "Anime - S01E01 - Primo.mkv", "fine serie: menu, dal primo"
+    assert tv.get("pause") and tv.file() == "Anime - S01E01 - First.mkv", "end of series: menu, from the first one"
 
-    # Un file rovinato viene saltato.
+    # A damaged file is skipped.
     tv.tap("DOWN")
     tv.tap("DOWN", 1)
     tv.tap("ENTER", 1)
@@ -179,17 +181,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.file() == "02.mkv" and not tv.get("pause"), tv.file()
     tv.close()
 
-    # Nel menu la manopola del volume sceglie l'episodio, che cambia solo su conferma. L'audio scelto vale per tutta la serie.
-    scelta = Path(tmp, "scelta")
+    # In the menu the volume knob chooses the episode, which only changes when confirmed. The chosen audio applies to the whole series.
+    choice = Path(tmp, "choice")
     for n in (1, 2, 3):
-        clip(scelta / "Due" / f"0{n}.mkv", audio=("ita", "jpn"))
-    clip(scelta / "Due" / "04.mkv")
-    clip(scelta / "Una" / "02.mkv")
-    (Path(tmp) / "stato.json").unlink()
-    tv = Tv(tmp, scelta)
+        clip(choice / "Abc" / f"0{n}.mkv", audio=("ita", "jpn"))
+    clip(choice / "Abc" / "04.mkv")
+    clip(choice / "Xyz" / "02.mkv")
+    (Path(tmp) / "state.json").unlink()
+    tv = Tv(tmp, choice)
     v = tv.get("volume")
     tv.tap("LEFT", 1)
-    assert tv.file() == "01.mkv", "prima del primo non c'è niente"
+    assert tv.file() == "01.mkv", "nothing before the first one"
     tv.tap("RIGHT")
     tv.tap("RIGHT", 1)
     assert tv.file() == "03.mkv" and tv.get("pause") and tv.get("volume") == v
@@ -209,51 +211,123 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("RIGHT", 1)
     assert tv.file() == "03.mkv" and tv.get("current-tracks/audio/lang") == "jpn"
     tv.tap("DOWN", 1)
-    assert tv.file() == "02.mkv" and tv.get("path").endswith("Una/02.mkv")
+    assert tv.file() == "02.mkv" and tv.get("path").endswith("Xyz/02.mkv")
     tv.tap("UP", 1)
-    assert tv.get("path").endswith("Due/02.mkv") and tv.get("time-pos") >= 12, "senza conferma resta l'episodio di prima"
+    assert tv.get("path").endswith("Abc/02.mkv") and tv.get("time-pos") >= 12, "without confirming, the previous episode stays"
     tv.tap("RIGHT", 1)
     time.sleep(15)
-    assert tv.file() == "02.mkv" and tv.get("time-pos") >= 12 and not tv.get("pause"), "torna all'episodio che si guardava"
+    assert tv.file() == "02.mkv" and tv.get("time-pos") >= 12 and not tv.get("pause"), "returns to the episode being watched"
     tv.tap("DOWN")
     tv.tap("RIGHT")
     tv.tap("UP", 1)
     tv.tap("ENTER", 1)
-    assert tv.file() == "03.mkv", "al bordo dell'elenco l'episodio scelto resta"
+    assert tv.file() == "03.mkv", "at the edge of the list the chosen episode stays"
     tv.hold("m", 0.8)
     tv.tap("m")
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
     tv.tap("RIGHT")
-    assert tv.file() == "04.mkv" and tv.get("current-tracks/audio/id") == 1, "al cambio di episodio il pannello si chiude"
+    assert tv.file() == "04.mkv" and tv.get("current-tracks/audio/id") == 1, "the panel closes when the episode changes"
     tv.tap("ESC")
     tv.p.wait(timeout=5)
     tv.close()
-    (Path(tmp) / "stato.json").unlink()
+    (Path(tmp) / "state.json").unlink()
 
-    empty = Path(tmp, "vuota")
+    # The language is chosen in the menu, by holding the volume knob, and is remembered.
+    texts = (HERE / "mpv" / "languages.lua").read_text().split("\n    {\n")[1:]
+    keys = [sorted(re.findall(r"[{,\s](\w+) = (?=[\"{])", t)) for t in texts]
+    assert len(texts) == 5 and all(k == keys[0] for k in keys), "every language has all the texts"
+    assert all(re.findall(r"%[sd]", t) == re.findall(r"%[sd]", texts[0]) for t in texts), "and the same placeholders"
+    tv = Tv(tmp, choice)
+    tv.hold("m", 0.8)
+    assert not tv.get("mute")
+    for code in ("it", "fr", "es", "de", "en", "it"):
+        tv.tap("RIGHT", 0.3)
+        assert json.loads(tv.state.read_text())["language"] == code and tv.file() == "01.mkv"
+    tv.tap("m")
+    tv.tap("RIGHT", 1)
+    assert tv.file() == "02.mkv", "with the panel closed the knob chooses the episode again"
+    tv.close()
+    tv = Tv(tmp, choice)
+    tv.hold("m", 0.8)
+    tv.tap("RIGHT")
+    assert json.loads(tv.state.read_text())["language"] == "fr", "starts from the language of last time"
+    tv.close()
+
+    # The state of version 0.1.0 is still read, with its Italian names.
+    tv.state.unlink()
+    Path(tmp, "stato.json").write_text(json.dumps({"serie": {"Abc": {"t": 12, "dur": 30, "file": "02.mkv", "audio": "Giapponese", "sub": "Italiano"}}, "ultima": "Abc"}))
+    tv = Tv(tmp, choice)
+    assert tv.file() == "02.mkv" and tv.get("time-pos") > 11.5
+    assert tv.get("current-tracks/audio/lang") == "jpn" and tv.get("current-tracks/sub/lang") == "ita"
+    tv.close()
+    s = json.loads(tv.state.read_text())
+    assert s["last"] == "Abc" and s["series"]["Abc"]["file"] == "02.mkv" and "serie" not in s, s
+    tv.state.unlink()
+    Path(tmp, "stato.json").unlink()
+
+    # A 4:3 picture inside a 16:9 frame loses its side bars; when the next episode is really 16:9 it is shown whole.
+    bars = Path(tmp, "bars", "Old")
+    clip(bars / "03.mkv")
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=240x180:r=10:d=30", "-vf", "pad=320:180:40:0", "-c:v", "libx264", "-preset", "ultrafast", bars / "01.mkv"], check=True)
+    shutil.copy(bars / "01.mkv", bars / "02.mkv")
+    tv = Tv(tmp, bars.parent)
+    tv.tap("ENTER", 13)
+    crop = tv.get("video-crop")
+    assert re.fullmatch(r"23\dx180\+4[1-3]\+0", crop), crop
+    tv.tap("z", 0.3)
+    assert tv.get("video-crop") == crop, "on the TV Z does nothing"
+    tv.close()
+    tv = Tv(tmp, bars.parent, MINITV_PC="1")
+    assert tv.get("video-crop") == crop, "the crop is remembered"
+    tv.tap("z", 0.3)
+    assert tv.get("video-crop") == crop, "nothing happens in the menu"
+    # Z changes how the picture fits the screen, and each series remembers it.
+    look = lambda: (tv.get("video-crop"), tv.get("panscan"), tv.get("keepaspect"))
+    tv.tap("ENTER", 0.5)
+    seen = []
+    for _ in range(4):
+        tv.tap("z", 0.3)
+        seen.append(look())
+    assert seen == [("", 0, True), (crop, 1, True), (crop, 0, False), (crop, 0, True)], seen
+    tv.tap("z")
+    tv.tap("z", 0.3)
+    tv.close()
+    tv = Tv(tmp, bars.parent, MINITV_PC="1")
+    assert look() == (crop, 1, True), look()
+    tv.tap("ENTER", 0.5)
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(4)
+    assert tv.file() == "02.mkv" and look() == (crop, 1, True), "same bars in the next episode"
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(4)
+    assert tv.file() == "03.mkv" and look() == ("", 1, True), look()
+    tv.close()
+    tv.state.unlink()
+
+    empty = Path(tmp, "empty")
     empty.mkdir()
     tv = Tv(tmp, empty)
     tv.tap("ENTER")
     tv.tap("DOWN")
-    (serie / "Lupin").rename(empty / "Lupin")
+    (series / "Lupin").rename(empty / "Lupin")
     time.sleep(6)
-    assert tv.file() == "1x01.mkv", "una serie nuova compare da sola"
+    assert tv.file() == "1x01.mkv", "a new series shows up by itself"
     tv.close()
 
-    # Versione PC: cartella MiniTV nella home, si va avanti e indietro.
-    (Path(tmp) / "stato.json").unlink()
+    # PC version: MiniTV folder in the home directory, back and forward.
+    (Path(tmp) / "state.json").unlink()
     pc = {"MINITV_PC": "1", "HOME": tmp}
     tv = Tv(tmp, **pc)
     tv.tap("ENTER")
-    assert tv.get("path") is None and Path(tmp, "MiniTV").is_dir(), "la cartella si crea da sola"
+    assert tv.get("path") is None and Path(tmp, "MiniTV").is_dir(), "the folder is created by itself"
     tv.close()
     for n in (1, 2, 3):
-        clip(Path(tmp, "MiniTV", "Serie", f"Serie - S01E0{n}.mkv"))
+        clip(Path(tmp, "MiniTV", "Series", f"Series - S01E0{n}.mkv"))
     tv = Tv(tmp, **pc)
-    assert tv.file() == "Serie - S01E01.mkv" and tv.get("pause"), "le serie nuove si vedono al riavvio"
+    assert tv.file() == "Series - S01E01.mkv" and tv.get("pause"), "new series are seen after a restart"
     tv.tap("d")
-    assert tv.get("time-pos") < 1, "nel menu non si sposta"
+    assert tv.get("time-pos") < 1, "no seeking in the menu"
     tv.tap("ENTER")
     tv.tap("d")
     tv.tap("d")
@@ -262,89 +336,89 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("a")
     assert 10 <= tv.get("time-pos") < 14
     tv.tap("PGDWN", 1)
-    assert tv.file() == "Serie - S01E02.mkv" and tv.get("time-pos") < 3 and not tv.get("pause")
+    assert tv.file() == "Series - S01E02.mkv" and tv.get("time-pos") < 3 and not tv.get("pause")
     tv.tap("PGUP", 1)
     tv.tap("PGUP", 1)
-    assert tv.file() == "Serie - S01E01.mkv" and tv.get("time-pos") < 3
+    assert tv.file() == "Series - S01E01.mkv" and tv.get("time-pos") < 3
     tv.tap("f")
     assert tv.get("fullscreen")
     tv.tap("ESC")
-    assert not tv.get("fullscreen"), "Esc esce prima dallo schermo intero"
+    assert not tv.get("fullscreen"), "Esc leaves full screen first"
     tv.tap("PGDWN", 1)
     tv.close()
     s = json.loads(tv.state.read_text())
-    # Un nome non UTF-8 (elenchi .m3u in Latin-1) non deve far finire i link tra gli argomenti di mpv.
-    testo = json.dumps({"serie": {"Caff@ TV": {"t": 0, "file": "http://x/a.ts?password=SEGRETA"}, **s["serie"]}, "monitor": "DP-1", "ultima": "Serie"}, separators=(",", ":"))
-    tv.state.write_bytes(testo.encode().replace(b"@", b"\xe8"))
+    # A name that is not UTF-8 (.m3u lists in Latin-1) must not put links among the arguments of mpv.
+    text = json.dumps({"series": {"Caff@ TV": {"t": 0, "file": "http://x/a.ts?password=SECRET"}, **s["series"]}, "monitor": "DP-1", "last": "Series"}, separators=(",", ":"))
+    tv.state.write_bytes(text.encode().replace(b"@", b"\xe8"))
     tv = Tv(tmp, **pc)
-    assert tv.get("fullscreen") and tv.get("fs-screen-name") == "DP-1", "si riapre a schermo intero sullo stesso monitor"
-    assert b"SEGRETA" not in Path(f"/proc/{tv.p.pid}/cmdline").read_bytes()
+    assert tv.get("fullscreen") and tv.get("fs-screen-name") == "DP-1", "reopens in full screen on the same monitor"
+    assert b"SECRET" not in Path(f"/proc/{tv.p.pid}/cmdline").read_bytes()
     tv.tap("ESC")
     assert not tv.get("fullscreen")
     tv.tap("ESC")
     tv.p.wait(timeout=5)
     tv.close()
-    assert json.loads(tv.state.read_text(errors="replace"))["monitor"] == "DP-1", "uscire con Esc non fa dimenticare il monitor"
+    assert json.loads(tv.state.read_text(errors="replace"))["monitor"] == "DP-1", "quitting with Esc does not forget the monitor"
     tv = Tv(tmp, **pc)
     tv.tap("f")
     tv.tap("ENTER", 1)
-    assert tv.file() == "Serie - S01E02.mkv", "dopo un primo avvio vuoto la posizione si salva"
-    # Un episodio arrivato mentre si guarda l'ultimo va in fila; uno illeggibile non fa perdere il posto.
+    assert tv.file() == "Series - S01E02.mkv", "the position is saved after a first empty start"
+    # An episode that arrives while watching the last one is queued; an unreadable one does not lose your place.
     tv.tap("PGDWN", 1)
-    clip(Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv"))
+    clip(Path(tmp, "MiniTV", "Series", "Series - S01E04.mkv"))
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
-    assert tv.file() == "Serie - S01E04.mkv" and not tv.get("pause"), tv.file()
+    assert tv.file() == "Series - S01E04.mkv" and not tv.get("pause"), tv.file()
     tv.cmd("set_property", "time-pos", 12)
     time.sleep(0.5)
     tv.close()
-    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").chmod(0)
+    Path(tmp, "MiniTV", "Series", "Series - S01E04.mkv").chmod(0)
     tv = Tv(tmp, **pc)
     tv.tap("ENTER", 1)
     tv.tap("ENTER", 1)
     tv.close()
-    m = json.loads(tv.state.read_text(errors="replace"))["serie"]["Serie"]
-    assert m["file"] == "Serie - S01E04.mkv" and m["t"] >= 12, m
-    # L'ultimo episodio cancellato mentre lo si guarda: la serie è finita, non ricomincia da sola.
-    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").chmod(0o644)
+    m = json.loads(tv.state.read_text(errors="replace"))["series"]["Series"]
+    assert m["file"] == "Series - S01E04.mkv" and m["t"] >= 12, m
+    # The last episode deleted while watching it: the series is over, it does not start again by itself.
+    Path(tmp, "MiniTV", "Series", "Series - S01E04.mkv").chmod(0o644)
     tv = Tv(tmp, **pc)
     tv.tap("ENTER", 1)
-    Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").unlink()
+    Path(tmp, "MiniTV", "Series", "Series - S01E04.mkv").unlink()
     tv.cmd("set_property", "time-pos", 29)
     time.sleep(2.5)
-    assert tv.file() == "Serie - S01E01.mkv" and tv.get("pause"), tv.file()
+    assert tv.file() == "Series - S01E01.mkv" and tv.get("pause"), tv.file()
     tv.close()
 
-    # File .m3u: elenco di episodi, canale in diretta, link che non risponde.
-    web, liste = Path(tmp, "web"), Path(tmp, "liste")
+    # .m3u files: list of episodes, live channel, link that does not respond.
+    web, lists = Path(tmp, "web"), Path(tmp, "lists")
     for n in (1, 2):
         clip(web / f"6443{n}.mkv", 20)
     (web / "tv").mkdir()
-    (web / "diretta.ts").write_bytes((web / "64431.mkv").read_bytes())
+    (web / "live.ts").write_bytes((web / "64431.mkv").read_bytes())
     http = serve(web)
     base = f"http://127.0.0.1:{http.server_port}"
     hls = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "quiet", "-re", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=10", "-c:v", "libx264", "-preset", "ultrafast", "-g", "10",
                             "-f", "hls", "-hls_time", "1", "-hls_list_size", "10", "-hls_flags", "delete_segments", web / "tv" / "live.m3u8"])
     try:
         for name, text in {
-            "Canale/canale.m3u": f"{base}/tv/live.m3u8\n",
-            "Zeta/canale.m3u": f"{base}/diretta.ts\n",
-            "Rotto/x.m3u": f"{base}/manca.mkv\n",
-            "Serie/episodi.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Serie - S01E01 - Uno\r\n{base}/64431.mkv\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
+            "Channel/channel.m3u": f"{base}/tv/live.m3u8\n",
+            "Zeta/channel.m3u": f"{base}/live.ts\n",
+            "Dead/x.m3u": f"{base}/missing.mkv\n",
+            "Series/episodes.m3u": chr(0xFEFF) + f"#EXTM3U\r\n#EXTINF:-1 group-title=\"a, b\",Series - S01E01 - One\r\n{base}/64431.mkv\r\n{base}/64431.mkv\r\n\r\n{base}/64432.mkv\r\nfile:///etc/passwd\r\n",
         }.items():
-            (liste / name).parent.mkdir(parents=True)
-            (liste / name).write_text(text, newline="")
+            (lists / name).parent.mkdir(parents=True)
+            (lists / name).write_text(text, newline="")
         time.sleep(12)
-        (Path(tmp) / "stato.json").unlink()
-        tv = Tv(tmp, liste, **pc)
-        assert tv.get("path") is None, "i link non si aprono da soli nel menu"
+        (Path(tmp) / "state.json").unlink()
+        tv = Tv(tmp, lists, **pc)
+        assert tv.get("path") is None, "links do not open by themselves in the menu"
         tv.tap("ENTER", 3)
-        assert tv.file() == "live.m3u8" and tv.get("time-pos") > 2 and not tv.get("pause"), "la diretta parte da adesso"
+        assert tv.file() == "live.m3u8" and tv.get("time-pos") > 2 and not tv.get("pause"), "a live stream starts from now"
         tv.tap("d")
         tv.tap("DOWN", 0.6)
-        assert not tv.get("pause"), "la diretta va avanti dietro il menu"
+        assert not tv.get("pause"), "a live stream keeps going behind the menu"
         tv.hold("ENTER", 0.9)
-        assert not tv.get("pause"), "anche dopo uno spegnimento annullato"
+        assert not tv.get("pause"), "even after turning off was cancelled"
         tv.tap("ENTER", 2)
         assert not tv.get("pause")
         tv.tap("ENTER")
@@ -352,93 +426,93 @@ with tempfile.TemporaryDirectory() as tmp:
         time.sleep(20.5)
         tv.tap("DOWN", 0.6)
         tv.tap("ENTER", 3)
-        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "dopo una pausa lunga riparte da adesso, anche dal menu"
+        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "after a long pause it jumps back to now, from the menu too"
         tv.tap("DOWN", 0.6)
         tv.tap("DOWN", 0.6)
         assert tv.get("path") is None
         tv.tap("UP", 1)
-        assert tv.file() == "Canale.jpg", "anche un canale mostra l'ultimo fotogramma visto"
+        assert tv.file() == "Channel.jpg", "a channel shows the last frame watched too"
         tv.tap("DOWN", 1)
         assert tv.get("path") is None
         tv.tap("ENTER", 1.5)
-        assert tv.get("path") is None and tv.get("idle-active"), "link che non risponde: si torna al menu"
+        assert tv.get("path") is None and tv.get("idle-active"), "link that does not respond: back to the menu"
         tv.tap("DOWN")
         tv.tap("ENTER", 2.5)
         assert tv.file() == "64431.mkv"
         tv.cmd("set_property", "time-pos", 19)
         time.sleep(3)
-        assert tv.file() == "64432.mkv", "gli episodi dell'elenco vanno in fila: " + tv.file()
+        assert tv.file() == "64432.mkv", "the episodes in the list play in order: " + tv.file()
         tv.cmd("set_property", "time-pos", 11)
         time.sleep(1)
         tv.tap("ESC")
         tv.p.wait(timeout=5)
         tv.close()
-        s = json.loads(tv.state.read_text())["serie"]
-        assert s["Canale"].get("dur") is None, s
-        tv = Tv(tmp, liste, **pc)
-        assert tv.file() == "Serie.jpg" and tv.get("width") == 320, "nel menu c'è l'ultimo fotogramma, senza aprire il link"
+        s = json.loads(tv.state.read_text())["series"]
+        assert s["Channel"].get("dur") is None, s
+        tv = Tv(tmp, lists, **pc)
+        assert tv.file() == "Series.jpg" and tv.get("width") == 320, "the menu shows the last frame, without opening the link"
         time.sleep(1.5)
-        assert tv.file() == "Serie.jpg", "il fotogramma resta fermo"
+        assert tv.file() == "Series.jpg", "the frame stays still"
         tv.tap("LEFT", 1)
-        assert tv.get("path") is None, "il fotogramma è di un altro episodio"
+        assert tv.get("path") is None, "the frame belongs to another episode"
         tv.tap("RIGHT", 1)
-        assert tv.file() == "Serie.jpg"
+        assert tv.file() == "Series.jpg"
         tv.tap("ENTER", 1.5)
-        assert tv.file() == "64432.mkv" and 6 <= tv.get("time-pos") < 11, "riprende dallo stesso episodio, 5 secondi prima"
+        assert tv.file() == "64432.mkv" and 6 <= tv.get("time-pos") < 11, "resumes from the same episode, 5 seconds earlier"
         tv.tap("DOWN", 0.6)
         tv.tap("DOWN", 0.6)
         tv.tap("ENTER", 2)
-        assert tv.file() == "diretta.ts"
+        assert tv.file() == "live.ts"
         tv.close()
-        assert json.loads(tv.state.read_text())["serie"]["Zeta"].get("dur") is None, "un link .ts è una diretta"
-        Path(tmp, "Serie.jpg").unlink()
-        tv = Tv(tmp, liste, **pc)
+        assert json.loads(tv.state.read_text())["series"]["Zeta"].get("dur") is None, "a .ts link is a live stream"
+        Path(tmp, "Series.jpg").unlink()
+        tv = Tv(tmp, lists, **pc)
         tv.tap("UP", 1.5)
-        assert tv.file() == "64432.mkv" and tv.get("pause") and tv.get("time-pos") > 5, "senza fotogramma salvato si carica il punto vero"
+        assert tv.file() == "64432.mkv" and tv.get("pause") and tv.get("time-pos") > 5, "without a saved frame the real point is loaded"
         tv.close()
-        # Il nome di un canale viene dall'elenco: non deve poter scrivere fuori dalla cartella dello stato.
-        dentro = Path(tmp, "a", "b")
-        dentro.mkdir(parents=True)
-        Path(tmp, "strani").mkdir()
-        Path(tmp, "strani", "x.m3u").write_text(f"#EXTINF:-1,../../Fuori\n{base}/diretta.ts\n#EXTINF:-1,Zeta\n{base}/diretta.ts?2\n")
-        tv = Tv(dentro, Path(tmp, "strani"), **pc)
+        # A channel name comes from the list: it must not be able to write outside the state folder.
+        inside = Path(tmp, "a", "b")
+        inside.mkdir(parents=True)
+        Path(tmp, "odd").mkdir()
+        Path(tmp, "odd", "x.m3u").write_text(f"#EXTINF:-1,../../Outside\n{base}/live.ts\n#EXTINF:-1,Zeta\n{base}/live.ts?2\n")
+        tv = Tv(inside, Path(tmp, "odd"), **pc)
         tv.tap("ENTER", 2)
         tv.tap("ENTER", 1)
         tv.close()
-        assert (dentro / "..%2F..%2FFuori.jpg").exists() and not Path(tmp, "Fuori.jpg").exists()
+        assert (inside / "..%2F..%2FOutside.jpg").exists() and not Path(tmp, "Outside.jpg").exists()
     finally:
         hls.kill()
         hls.wait()
         http.shutdown()
 
-    # La rete cade a metà episodio: la posizione resta. Un nome lungo non UTF-8 non blocca il programma.
-    clip(web / "tagliato.mkv", 90)
-    http, rete = serve(web), Path(tmp, "rete")
+    # The network drops mid-episode: the position stays. A long name that is not UTF-8 does not stop the program.
+    clip(web / "cut.mkv", 90)
+    http, net = serve(web), Path(tmp, "net")
     base = f"http://127.0.0.1:{http.server_port}"
-    (rete / "Rete").mkdir(parents=True)
-    (rete / "Rete" / "x.m3u").write_bytes(b"#EXTINF:-1," + b"perch\xf9 " * 30 + f"\n{base}/tagliato.mkv\n{base}/64432.mkv\n".encode())
-    (Path(tmp) / "stato.json").unlink()
-    tv = Tv(tmp, rete, **pc)
+    (net / "Net").mkdir(parents=True)
+    (net / "Net" / "x.m3u").write_bytes(b"#EXTINF:-1," + b"caf\xe9 " * 30 + f"\n{base}/cut.mkv\n{base}/64432.mkv\n".encode())
+    (Path(tmp) / "state.json").unlink()
+    tv = Tv(tmp, net, **pc)
     tv.tap("ENTER", 3)
-    assert tv.file() == "tagliato.mkv"
+    assert tv.file() == "cut.mkv"
     tv.cmd("set_property", "speed", 8)
     time.sleep(7)
-    assert tv.get("path") is None, "si torna al menu"
+    assert tv.get("path") is None, "back to the menu"
     tv.close()
-    m = json.loads(tv.state.read_text())["serie"]["Rete"]
-    assert m["file"].endswith("tagliato.mkv") and m["t"] > 10, m
-    # Due volte nello stesso punto: la durata dichiarata è sbagliata, si va avanti.
-    tv = Tv(tmp, rete, **pc)
-    tv.tap("ENTER", 9)      # riparte 5 secondi prima
+    m = json.loads(tv.state.read_text())["series"]["Net"]
+    assert m["file"].endswith("cut.mkv") and m["t"] > 10, m
+    # Twice at the same point: the declared duration is wrong, so it moves on.
+    tv = Tv(tmp, net, **pc)
+    tv.tap("ENTER", 9)      # starts 5 seconds earlier
     tv.tap("ENTER", 4)
     assert tv.file() == "64432.mkv", tv.file()
     tv.close()
     http.shutdown()
 
-    # Sulla TV i tasti del PC non fanno nulla.
-    tv = Tv(tmp, serie)
+    # On the TV the PC keys do nothing.
+    tv = Tv(tmp, series)
     tv.tap("ENTER")
     tv.tap("d")
     assert tv.get("time-pos") < 5
     tv.close()
-print("Tutto a posto")
+print("All good")

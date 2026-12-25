@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini TV: anteprima dell'interfaccia</title>
+<title>Mini TV: interface preview</title>
 <style>
 @font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "M PLUS Rounded 1c"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/fonts/m-plus-rounded-1c-500-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -29,7 +29,7 @@ body { min-height: 100vh; background: var(--desk); color: var(--desk-ink); font:
 .knob:focus-visible, .states button:focus-visible { outline: 4px solid var(--desk-ink); outline-offset: 4px; }
 .knob svg { display: block; width: 100%; height: 100%; }
 .knob.down svg { scale: .95; }
-#kSerie { top: 135px; } #kVol { top: 399px; }
+#kSeries { top: 135px; } #kVol { top: 399px; }
 
 /* Schermo */
 .lcd > * { position: absolute; }
@@ -86,12 +86,12 @@ b, h1, h2 { font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
-<div class="fit"><main class="tv" aria-label="Frontale della mini TV">
-  <section class="lcd" aria-label="Schermo">
+<div class="fit"><main class="tv" aria-label="Front of the mini TV">
+  <section class="lcd" aria-label="Screen">
     <canvas id="video" width="800" height="480"></canvas>
-    <video id="ep" src="assets/prova/episodio.mp4" preload="auto" playsinline></video>
+    <video id="ep" src="assets/sample/episode.mp4" preload="auto" playsinline></video>
     <p class="sub" id="sub"></p>
-    <div class="panel hide" id="subs"><b><span id="subName"></span><small id="subMore">Premi: audio</small></b><div id="subList"></div></div>
+    <div class="panel hide" id="subs"><b><span id="subName"></span><small id="subMore">Press: audio</small></b><div id="subList"></div></div>
     <div class="panel hide" id="next"><span class="bold" id="nextText"></span></div>
     <div class="panel hide" id="volume"><b id="volName">Volume</b><div class="track"><i id="volBar"></i></div><b class="num" id="volNum"></b></div>
     <div class="panel hide" id="pause">
@@ -104,40 +104,40 @@ b, h1, h2 { font-weight: 800; }
       <div id="sel"><h2 class="clip" id="sTitle"></h2><p class="num" id="sInfo"></p><div class="track"><i id="sBar"></i></div></div>
       <div id="hint"><span id="hintText"></span><span class="num bold" id="pos"></span></div>
     </div>
-    <div class="full" id="empty" hidden><h2>Nessuna serie</h2><p>Dal PC apri la cartella di rete MiniTV e copia una cartella per ogni serie. Compariranno qui da sole.</p></div>
+    <div class="full" id="empty" hidden><h2>No series</h2><p>On your PC, open the MiniTV network folder and copy in one folder per series. They will show up here by themselves.</p></div>
     <div class="full" id="off" hidden><h2 id="offTitle"></h2><p id="offText"></p><div class="track"><i id="offBar"></i></div></div>
     <div id="dark" hidden></div>
   </section>
-  <button class="knob" id="kSerie" aria-label="Manopola serie"></button>
-  <button class="knob" id="kVol" aria-label="Manopola volume"></button>
+  <button class="knob" id="kSeries" aria-label="Series knob"></button>
+  <button class="knob" id="kVol" aria-label="Volume knob"></button>
 </main></div>
 
 <div class="guide">
-  <section><h1>Manopola serie, in alto</h1><p>Rotella o <kbd>↑</kbd> <kbd>↓</kbd> per scorrere. Clic o <kbd>Invio</kbd> per avviare e mettere in pausa. Tieni premuto per spegnere.</p></section>
-  <section><h2>Manopola volume, in basso</h2><p>Rotella o <kbd>←</kbd> <kbd>→</kbd> per regolare. Clic o <kbd>M</kbd> per il muto. Tieni premuto per i sottotitoli, premi ancora per l'audio. Nel menu sceglie l'episodio.</p></section>
-  <section><h2>Vai a una schermata</h2><div class="states" id="states"></div></section>
+  <section><h1>Series knob, at the top</h1><p>Wheel or <kbd>↑</kbd> <kbd>↓</kbd> to scroll. Click or <kbd>Enter</kbd> to play and pause. Hold to turn off.</p></section>
+  <section><h2>Volume knob, at the bottom</h2><p>Wheel or <kbd>←</kbd> <kbd>→</kbd> to adjust. Click or <kbd>M</kbd> to mute. Hold for subtitles, press again for audio. In the menu it chooses the episode.</p></section>
+  <section><h2>Go to a screen</h2><div class="states" id="states"></div></section>
 </div>
 
-<!-- La puntata di prova è facoltativa e non sta nella repo: senza, la serie usa un disegno come le altre. -->
-<script src="assets/prova/sottotitoli.js"></script>
+<!-- The sample episode is optional and not in the repo: without it, the series uses a drawing like the others. -->
+<script src="assets/sample/subtitles.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const clock = s => pad(Math.floor(s / 60)) + ":" + pad(Math.floor(s % 60));
-// Dragon Ball Z è la puntata vera; le altre serie sono di esempio.
+// Dragon Ball Z is the real episode; the other series are examples.
 const demo = [
-  { name: "Dragon Ball Z", title: "Il misterioso combattente", real: true, s: 1, e: 1, of: 1, t: 0, len: 1453, sky: ["#2b6ea8", "#f3c56b"], land: ["#c77b4a", "#8f4c33", "#4d2a28"] },
+  { name: "Dragon Ball Z", title: "The Mysterious Warrior", real: true, s: 1, e: 1, of: 1, t: 0, len: 1453, sky: ["#2b6ea8", "#f3c56b"], land: ["#c77b4a", "#8f4c33", "#4d2a28"] },
   { name: "Friends", s: 1, e: 1, of: 24, t: 0, len: 1320, sky: ["#39406f", "#d98a8f"], land: ["#5d4a78", "#3d3560", "#221f40"] },
-  { name: "I Simpson", s: 4, e: 7, of: 22, t: 880, len: 1350, sky: ["#4aa3df", "#d9eef7"], land: ["#7dbb5b", "#4d9150", "#24603f"] },
-  { name: "Le bizzarre avventure di JoJo", s: 1, e: 3, of: 26, t: 95, len: 1440, sky: ["#4c1f5e", "#f07c5a"], land: ["#8d2f5f", "#571f4c", "#2b1233"] },
+  { name: "The Simpsons", s: 4, e: 7, of: 22, t: 880, len: 1350, sky: ["#4aa3df", "#d9eef7"], land: ["#7dbb5b", "#4d9150", "#24603f"] },
+  { name: "JoJo's Bizarre Adventure: Golden Wind", s: 1, e: 3, of: 26, t: 95, len: 1440, sky: ["#4c1f5e", "#f07c5a"], land: ["#8d2f5f", "#571f4c", "#2b1233"] },
   { name: "Lupin III", s: 1, e: 23, of: 23, t: 1100, len: 1500, sky: ["#0f2d46", "#4f8fa3"], land: ["#2b5f73", "#1b4356", "#0c2433"] },
   { name: "One Piece", s: 1, e: 5, of: 61, t: 760, len: 1450, sky: ["#2d7fc0", "#bfe6ee"], land: ["#2f9fb3", "#1b7592", "#0d4664"] },
 ];
 let shows = demo, at = 0, sel = 0, mode = "menu", from = false, vol = 45, mute = false;
 let volT = 0, nextT = 0, idle = 0, hold = 0, holding = false, offP = 0, note = "", shift = 0;
-let pick = 0, audio = false, audioAt = 0;     // episodio scelto nel menu, elenco dell'audio aperto, lingua
+let pick = 0, audio = false, audioAt = 0;     // episode chosen in the menu, audio list open, language
 let subT = 0, subAt = 1, volHold = 0, volLong = false;
-const SUBS = ["Nessuno", "Cartelli", "Italiano", "Inglese"], AUDIO = ["Italiano", "Giapponese"], ep = $("ep");
+const SUBS = ["None", "Signs", "Italian", "English"], AUDIO = ["Italian", "Japanese"], ep = $("ep");
 try { const m = JSON.parse(localStorage.minitv); demo[0].t = m.t; vol = m.vol; subAt = m.sub; } catch {}
 const remember = () => { try { localStorage.minitv = JSON.stringify({ t: demo[0].t, vol, sub: subAt }); } catch {} };
 const cur = () => shows[at], label = x => "S" + pad(x.s) + "E" + pad(x.e);
@@ -162,7 +162,7 @@ function fitTitle(el, text) {
   for (let s = 44; s >= 30; s -= 2) { el.style.fontSize = s + "px"; if (el.scrollWidth <= el.clientWidth) break; }
 }
 
-// Allinea il video vero a quello che la TV sta mostrando.
+// Keeps the real video in line with what the TV is showing.
 function sync(x) {
   const real = !!(x && x.real), run = real && mode === "play" && !(holding && hold > .4);
   show("ep", real); show("video", !real);
@@ -173,7 +173,7 @@ function sync(x) {
 function subText(x) {
   const lang = SUBS[subAt];
   if (x.real) return (typeof CUES === "undefined" ? [] : CUES[lang] || []).filter(c => x.t >= c[0] && x.t < c[1]).map(c => c[2]).join("\n");
-  return { Italiano: "Un sottotitolo di esempio", Inglese: "A sample subtitle" }[lang] || "";
+  return lang === "None" ? "" : "A sample subtitle";
 }
 
 function draw() {
@@ -184,29 +184,29 @@ function draw() {
   if (x) $("sub").textContent = subText(x);
   const subs = subT > 0 && (mode === "play" || mode === "pause");
   panel("subs", subs);
-  if (subs) { $("subName").textContent = audio ? "Audio" : "Sottotitoli"; show("subMore", !audio); }
+  if (subs) { $("subName").textContent = audio ? "Audio" : "Subtitles"; show("subMore", !audio); }
   if (subs) $("subList").replaceChildren(...(audio ? AUDIO : SUBS).map((n, i) => { const r = document.createElement("div"); r.textContent = n; r.className = i === (audio ? audioAt : subAt) ? "on" : ""; return r; }));
   show("menu", menu); show("empty", mode === "menu" && !shows.length);
   show("off", mode === "off" || (holding && hold > .4)); show("dark", mode === "dark");
   show("sub", mode === "play" || mode === "pause");
   $("sub").style.translate = mode === "pause" ? "0 -144px" : "";
   panel("volume", volT > 0 && !subs && mode !== "off" && mode !== "dark"); panel("next", nextT > 0 && !subs && volT <= 0 && mode === "play"); panel("pause", mode === "pause");
-  $("volName").textContent = mute ? "Muto" : "Volume"; $("volNum").textContent = vol; bar("volBar", mute ? 0 : vol / 100);
+  $("volName").textContent = mute ? "Muted" : "Volume"; $("volNum").textContent = vol; bar("volBar", mute ? 0 : vol / 100);
   if (mode === "pause") { $("pTitle").textContent = x.title || x.name; $("pEp").textContent = label(x); bar("pBar", x.t / x.len); $("pNow").textContent = clock(x.t); $("pLeft").textContent = "-" + clock(x.len - x.t); }
   if (menu) {
     fitTitle($("sTitle"), x.name);
-    $("sInfo").textContent = note || (other ? "Inizia da " + label({ s: x.s, e: pick }) : x.t ? "Riprendi " + label(x) + ", mancano " + Math.ceil((x.len - x.t) / 60) + " min" : "Inizia da " + label(x));
+    $("sInfo").textContent = note || (other ? "Start from " + label({ s: x.s, e: pick }) : x.t ? "Resume " + label(x) + ", " + Math.ceil((x.len - x.t) / 60) + " min left" : "Start from " + label(x));
     bar("sBar", other ? 0 : x.t / x.len);
     const left = Math.ceil(15 - idle);
-    $("hintText").textContent = from && left <= 5 ? "Torno all'episodio tra " + left : "In alto le serie, in basso gli episodi, premi per avviare";
-    $("pos").textContent = sel + 1 + " di " + shows.length;
+    $("hintText").textContent = from && left <= 5 ? "Back to the episode in " + left : "Top: series, press to play. Bottom: episode";
+    $("pos").textContent = sel + 1 + " of " + shows.length;
     const n = shows.length, ring = n >= 5, rows = [];
     for (const [d, y] of [[-2, 18], [-1, 80], [1, 288], [2, 350]]) { const i = sel + d; if (ring || (i >= 0 && i < n)) rows.push([shows[(i + n) % n].name, y]); }
     $("list").replaceChildren(...rows.map(([name, y]) => { const r = document.createElement("div"); r.className = "clip"; r.textContent = name; r.style.top = y + "px"; r.style.translate = "0 " + shift + "px"; return r; }));
     if (shift) { $("list").offsetHeight; for (const r of $("list").children) r.style.translate = "0 0"; shift = 0; }
   }
-  if (mode === "off") { $("offTitle").textContent = "Spengo la TV"; $("offText").textContent = "La posizione è salvata. Per riaccendere premi la manopola serie."; bar("offBar", 1); }
-  else if (holding) { $("offTitle").textContent = "Continua a tenere premuto"; $("offText").textContent = "La TV si spegne quando la barra è piena. Lascia per annullare."; bar("offBar", (hold - .4) / 1.6); }
+  if (mode === "off") { $("offTitle").textContent = "Turning off"; $("offText").textContent = "Your place is saved. To turn the TV back on, press the series knob."; bar("offBar", 1); }
+  else if (holding) { $("offTitle").textContent = "Keep holding"; $("offText").textContent = "The TV turns off when the bar is full. Let go to cancel."; bar("offBar", (hold - .4) / 1.6); }
 }
 function openMenu() { subT = 0; from = mode === "play"; mode = "menu"; sel = at; idle = 0; note = ""; pick = 0; }
 function turn(d) {
@@ -232,7 +232,7 @@ function volume(d) {
   if (d && mode === "menu" && shows.length) { const x = shows[sel]; pick = Math.max(1, Math.min(x.of, (pick || x.e) + d)); idle = 0; note = ""; return draw(); }
   if (d) { mute = false; vol = Math.max(0, Math.min(100, vol + d * 5)); } else mute = !mute; volT = 2; remember(); draw();
 }
-// Volume tenuto premuto: elenco dei sottotitoli.
+// Volume knob held: list of subtitles.
 function holdVol(on) {
   clearTimeout(volHold);
   if (on) { volLong = false; volHold = setTimeout(() => { if (mode === "play" || mode === "pause") { volLong = true; volT = 0; subT = 6; audio = false; draw(); } }, 500); }
@@ -240,7 +240,7 @@ function holdVol(on) {
 }
 function ended() {
   const x = cur(); x.t = 0;
-  if (x.e < x.of) { x.e++; nextT = 4; } else { x.e = 1; openMenu(); from = false; note = "Serie finita, ricomincia da " + label(x); }
+  if (x.e < x.of) { x.e++; nextT = 4; } else { x.e = 1; openMenu(); from = false; note = "Series finished, back to the start"; }
 }
 let last = performance.now();
 setInterval(() => {
@@ -257,7 +257,7 @@ setInterval(() => {
   draw();
 }, 50);
 
-// Manopole: rotella o trascinamento per girare, clic per premere.
+// Knobs: wheel or drag to turn, click to press.
 function knob(el, onTurn, onPress, onHold) {
   let a = 0, y = 0, moved = false, down = false;
   const marks = Array.from({ length: 24 }, (_, i) => '<path d="M50 3v9" transform="rotate(' + i * 15 + ' 50 50)"/>').join("");
@@ -270,8 +270,8 @@ function knob(el, onTurn, onPress, onHold) {
   el.addEventListener("pointerup", () => up(true)); el.addEventListener("pointercancel", () => up(false));
   return spin;
 }
-function holdSerie(on) { const long = hold > .4; holding = on && mode !== "dark"; if (on) hold = 0; draw(); const r = !on && long; if (!on) hold = 0; return r; }
-const spinS = knob($("kSerie"), turn, press, holdSerie);
+function holdSeries(on) { const long = hold > .4; holding = on && mode !== "dark"; if (on) hold = 0; draw(); const r = !on && long; if (!on) hold = 0; return r; }
+const spinS = knob($("kSeries"), turn, press, holdSeries);
 const spinV = knob($("kVol"), volume, () => volume(0), holdVol);
 ep.addEventListener("error", () => { demo[0].real = false; });
 ep.addEventListener("loadedmetadata", () => { demo[0].len = ep.duration; });
@@ -282,25 +282,25 @@ addEventListener("keydown", e => {
   const k = { ArrowUp: () => spinS(-1), ArrowDown: () => spinS(1), ArrowLeft: () => spinV(-1), ArrowRight: () => spinV(1) }[e.key];
   if (e.key.toLowerCase() === "m" && !e.repeat) holdVol(true);
   if (k) { e.preventDefault(); k(); }
-  if (e.key === "Enter") { e.preventDefault(); if (!enter) { enter = true; holdSerie(true); } }
+  if (e.key === "Enter") { e.preventDefault(); if (!enter) { enter = true; holdSeries(true); } }
 });
 addEventListener("keyup", e => {
   if (e.key.toLowerCase() === "m" && !holdVol(false)) volume(0);
-  if (e.key === "Enter" && enter) { enter = false; if (!holdSerie(false)) press(); } });
+  if (e.key === "Enter" && enter) { enter = false; if (!holdSeries(false)) press(); } });
 
 const reset = m => { shows = demo; pick = 0; audio = false; mode = m; from = false; volT = nextT = subT = 0; mute = false; note = ""; holding = false; hold = 0; };
 const jumps = {
-  "Accensione": () => { reset("menu"); at = sel = 0; },
-  "Titolo lungo": () => { reset("menu"); sel = 3; },
-  "Riproduzione": () => reset("play"),
+  "Turning on": () => { reset("menu"); at = sel = 0; },
+  "Long title": () => { reset("menu"); sel = 3; },
+  "Playing": () => reset("play"),
   "Volume": () => { reset("play"); volT = 4; },
-  "Muto": () => { reset("play"); mute = true; volT = 4; },
-  "Sottotitoli": () => { reset("play"); subT = 6; },
-  "Pausa": () => reset("pause"),
-  "Episodio successivo": () => { reset("play"); at = 5; ended(); },
-  "Fine serie": () => { reset("play"); at = 4; demo[4].e = demo[4].of; ended(); },
-  "Spegnimento": () => { reset("off"); offP = 0; },
-  "Nessuna serie": () => { reset("menu"); shows = []; },
+  "Muted": () => { reset("play"); mute = true; volT = 4; },
+  "Subtitles": () => { reset("play"); subT = 6; },
+  "Pause": () => reset("pause"),
+  "Next episode": () => { reset("play"); at = 5; ended(); },
+  "End of series": () => { reset("play"); at = 4; demo[4].e = demo[4].of; ended(); },
+  "Turning off": () => { reset("off"); offP = 0; },
+  "No series": () => { reset("menu"); shows = []; },
 };
 for (const [name, go] of Object.entries(jumps)) { const b = document.createElement("button"); b.textContent = name; b.onclick = () => { go(); draw(); }; $("states").append(b); }
 function fit() { const k = Math.min(1, (document.documentElement.clientWidth - 48) / 1171, Math.max(.5, (innerHeight - 250) / 652)); const f = document.querySelector(".fit"); f.style.width = 1171 * k + "px"; f.style.height = 652 * k + "px"; f.firstElementChild.style.transform = "scale(" + k + ")"; }

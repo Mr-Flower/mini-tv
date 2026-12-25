@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Converte le serie nel formato della mini TV: H.265 a 8 bit, al massimo 1024x600, audio stereo.
+"""Converts series to the mini TV format: 8-bit H.265, 1024x600 at most, stereo audio.
 
-Uso:  converti.py ORIGINALI DESTINAZIONE [--segui]
+Usage:  convert.py SOURCE DESTINATION [--follow]
 
-ORIGINALI contiene una cartella per serie; in DESTINAZIONE si ritrova la stessa struttura.
-Gli originali non vengono mai toccati e gli episodi già convertiti vengono saltati.
-Con --segui resta attivo e converte i nuovi episodi man mano che li aggiungi.
+SOURCE contains one folder per series; DESTINATION ends up with the same structure.
+The originals are never touched and episodes already converted are skipped.
+With --follow it keeps running and converts new episodes as you add them.
 """
 import argparse
 import json
@@ -16,9 +16,9 @@ import time
 from pathlib import Path
 
 VIDEO = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts", ".m2ts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogm"}
-# Prima i pixel quadrati (i DVD non li hanno), poi la misura dello schermo.
+# First square pixels (DVDs do not have them), then the size of the screen.
 SCALE = "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=w='min(1024,iw)':h='min(600,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
-SETTLE = 60     # con --segui, secondi senza modifiche prima di considerare finita la copia di un file
+SETTLE = 60     # with --follow, seconds without changes before a file is considered fully copied
 
 
 def subtitle_codecs(src):
@@ -30,16 +30,16 @@ def subtitle_codecs(src):
 
 
 def convert(src, dst):
-    """Scrive in un file provvisorio e lo rinomina solo alla fine: un'interruzione non lascia episodi a metà."""
+    """Writes to a temporary file and only renames it at the end: an interruption leaves no half-made episodes."""
     dst.parent.mkdir(parents=True, exist_ok=True)
-    part = dst.with_name(f".{dst.stem}.parziale.mkv")
+    part = dst.with_name(f".{dst.stem}.partial.mkv")
     try:
         cmd = ["ffmpeg", "-nostdin", "-v", "error", "-stats", "-y", "-i", src,
                "-map", "0:V:0", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?",
                "-vf", SCALE, "-c:v", "libx265", "-preset", "medium", "-crf", "26", "-x265-params", "log-level=error", "-pix_fmt", "yuv420p",
                "-c:a", "aac", "-ac", "2", "-b:a", "128k", "-c:s", "copy", "-c:t", "copy"]
         for i, codec in enumerate(subtitle_codecs(src)):
-            if codec == "mov_text":     # i sottotitoli degli MP4 non entrano così come sono in un MKV
+            if codec == "mov_text":     # MP4 subtitles cannot go into an MKV as they are
                 cmd += [f"-c:s:{i}", "srt"]
         subprocess.run([*cmd, part], check=True)
         os.replace(part, dst)
@@ -48,18 +48,18 @@ def convert(src, dst):
 
 
 def pending(src_root, dst_root, settle=0):
-    """Episodi da convertire, come coppie (originale, destinazione)."""
+    """Episodes to convert, as (source, destination) pairs."""
     seen = set()
     for src in sorted(src_root.rglob("*")):
         rel = src.relative_to(src_root)
         if src.suffix.lower() not in VIDEO or not src.is_file() or any(p.startswith(".") for p in rel.parts):
             continue
         if len(rel.parts) < 2:
-            print(f"Salto {rel}: va messo nella cartella della sua serie", file=sys.stderr)
+            print(f"Skipping {rel}: it must go in the folder of its series", file=sys.stderr)
             continue
         dst = dst_root / rel.with_suffix(".mkv")
         if dst in seen:
-            print(f"Salto {rel}: c'è già un episodio con lo stesso nome", file=sys.stderr)
+            print(f"Skipping {rel}: there is already an episode with the same name", file=sys.stderr)
             continue
         seen.add(dst)
         info = src.stat()
@@ -78,30 +78,30 @@ def run(src_root, dst_root, failed, settle=0):
             print(f"      {src.stat().st_size / 1e6:.0f} MB -> {dst.stat().st_size / 1e6:.0f} MB", flush=True)
         except (subprocess.CalledProcessError, OSError) as e:
             failed[src] = src.stat().st_mtime if src.exists() else 0
-            print(f"      Non convertito: {e}", file=sys.stderr, flush=True)
+            print(f"      Not converted: {e}", file=sys.stderr, flush=True)
     return len(todo)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Converte le serie nel formato della mini TV.")
-    ap.add_argument("originali", type=Path)
-    ap.add_argument("destinazione", type=Path)
-    ap.add_argument("--segui", action="store_true", help="resta attivo e converte i nuovi episodi")
+    ap = argparse.ArgumentParser(description="Converts series to the mini TV format.")
+    ap.add_argument("source", type=Path)
+    ap.add_argument("destination", type=Path)
+    ap.add_argument("--follow", action="store_true", help="keep running and convert new episodes")
     a = ap.parse_args()
-    src, dst = a.originali.resolve(), a.destinazione.resolve()
+    src, dst = a.source.resolve(), a.destination.resolve()
     if not src.is_dir():
-        ap.error(f"{src} non è una cartella")
+        ap.error(f"{src} is not a folder")
     if dst == src or src in dst.parents or dst in src.parents:
-        ap.error("originali e destinazione devono essere due cartelle separate")
-    os.nice(10)     # il PC resta reattivo mentre converte
+        ap.error("source and destination must be two separate folders")
+    os.nice(10)     # the PC stays responsive while converting
     failed = {}
-    if not run(src, dst, failed, SETTLE if a.segui else 0) and not a.segui:
-        print("Niente da convertire: è già tutto pronto.")
-    while a.segui:
+    if not run(src, dst, failed, SETTLE if a.follow else 0) and not a.follow:
+        print("Nothing to convert: everything is ready.")
+    while a.follow:
         time.sleep(30)
         run(src, dst, failed, SETTLE)
     if failed:
-        print(f"{len(failed)} episodi non convertiti, vedi i messaggi sopra.", file=sys.stderr)
+        print(f"{len(failed)} episodes not converted, see the messages above.", file=sys.stderr)
         return 1
 
 
@@ -109,4 +109,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except KeyboardInterrupt:
-        sys.exit("\nInterrotto: rilancia lo stesso comando per riprendere.")
+        sys.exit("\nInterrupted: run the same command again to resume.")

@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Mini TV
-Comment=Le tue serie, un episodio dopo l'altro
+Comment=Your series, one episode after another
+Comment[it]=Le tue serie, un episodio dopo l'altro
+Comment[fr]=Vos séries, un épisode après l'autre
+Comment[es]=Tus series, un episodio tras otro
+Comment[de]=Deine Serien, eine Folge nach der anderen
 Exec=minitv
 Icon=minitv
 Terminal=false

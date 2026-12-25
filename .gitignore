@@ -1,13 +1,13 @@
-# Video ed elenchi di link (possono contenere password): mai nella repo
+# Videos and lists of links (they can contain passwords): never in the repo
 *.m3u
 *.m3u8
-anteprima/assets/prova/
+preview/assets/sample/
 *.mkv
 *.mp4
 *.avi
-# Generati
+# Generated
 .venv/
-# I file 3D restano fuori dalla repo finché il case non è stampato e provato
+# The 3D files stay out of the repo until the case has been printed and tested
 case/
 __pycache__/
 *.AppImage

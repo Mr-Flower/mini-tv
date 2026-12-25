@@ -2,15 +2,15 @@
 
 A small desktop TV that plays the episodes of your series in order. Turn it on and it picks up where you left off; two knobs control everything. Inside there are a Raspberry Pi 4, a 7-inch screen and a speaker, in a 3D-printed case.
 
-The same program also runs on a Linux PC, as an AppImage. The on-screen interface is in Italian.
+The same program also runs on a Linux PC, as an AppImage. The interface is in English and can be switched to Italian, French, Spanish or German from the menu.
 
 <p>
-<img src="immagini/fronte.png" width="49%" alt="The 7-inch case from the front: screen and two knobs">
-<img src="immagini/retro.png" width="49%" alt="The 7-inch case from the back: four slanted vents and the USB-C socket">
+<img src="images/front.png" width="49%" alt="The 7-inch case from the front: screen and two knobs">
+<img src="images/back.png" width="49%" alt="The 7-inch case from the back: four slanted vents and the USB-C socket">
 </p>
 <p>
-<img src="immagini/menu.png" width="49%" alt="The series menu">
-<img src="immagini/pausa.png" width="49%" alt="A paused episode">
+<img src="images/menu.png" width="49%" alt="The series menu">
+<img src="images/pause.png" width="49%" alt="A paused episode">
 </p>
 
 ## Status
@@ -40,9 +40,10 @@ Series go in the `MiniTV` folder in your home directory, created on first launch
 | ↑ ↓ | scroll through the series; during an episode, open the menu |
 | Enter | play, pause; hold to quit |
 | ← → | volume; in the menu, choose the episode |
-| M | mute; hold for subtitles, then press again for audio languages |
+| M | mute; hold for subtitles, then press again for audio languages. In the menu, hold to choose the language of the interface |
 | A D | back and forward 10 seconds (PC only) |
 | Page Up, Page Down | previous and next episode (PC only) |
+| Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel (PC only) |
 | F, F11, double click | full screen: next time it reopens the same way, on the same monitor. Press again to go back to a window (PC only) |
 | Esc | leave full screen, then quit; next time it still reopens in full screen |
 
@@ -55,14 +56,14 @@ One folder per series; the folder name is what appears in the menu. It can conta
 ```
 ~/MiniTV/
 ├── Dragon Ball Z/
-│   ├── Dragon Ball Z - S01E01 - Il misterioso combattente.mkv
+│   ├── Dragon Ball Z - S01E01 - The Mysterious Warrior.mkv
 │   └── Dragon Ball Z - S01E02 - ....mkv
 └── Lupin III/
-    └── Stagione 1/
+    └── Season 1/
         └── 1x01.mkv
 ```
 
-There is no need to rename files: the most common patterns are recognised (`S01E05`, `1x05`, `Episodio 5`, `Episode 5`, `- 05`), and episode 2 comes before episode 10.
+There is no need to rename files: the most common patterns are recognised (`S01E05`, `1x05`, `Episode 5`, `- 05`), and episode 2 comes before episode 10.
 
 ### Links and live channels
 
@@ -88,23 +89,24 @@ http://server/series/episode2.mkv
 - **Series knob:** turn to scroll, press to play or pause, hold to turn off.
 - **Volume knob:** turn to adjust, press to mute, hold to choose the subtitles. If the episode has several languages, press again to choose the audio.
 - **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
+- **Choosing the language:** in the menu, hold the volume knob, turn it to the language you want and press.
 - The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
 - When an episode ends the next one starts; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
 - A damaged file is skipped. If a link does not respond, you return to the menu with a message.
 - A live channel has no progress bar or resume and keeps playing behind the menu; after a pause of more than 20 seconds it jumps back to live.
-- 4:3 series stay in 4:3, with black bars at the sides: the picture is never stretched.
+- 4:3 series stay in 4:3, with black bars at the sides. If the bars are part of the video itself, they are cropped after a few seconds, so on a screen that is not 16:9 you do not get a black border all around.
 
-To try it without any hardware, open `anteprima/index.html` in a browser.
+To try it without any hardware, open `preview/index.html` in a browser.
 
 ## Converting episodes
 
 Only needed for the Raspberry Pi, to save space on the microSD card. It is best done on the PC, before copying. Requires `ffmpeg`.
 
 ```bash
-conversione/converti.py SOURCE DESTINATION           # convert whatever is missing
-conversione/converti.py SOURCE DESTINATION --segui   # and keep waiting for new episodes
+convert/convert.py SOURCE DESTINATION            # convert whatever is missing
+convert/convert.py SOURCE DESTINATION --follow   # and keep waiting for new episodes
 ```
 
 It produces 8-bit H.265 at up to 1024x600 (smaller videos are not enlarged) with AAC stereo audio, keeping all languages and subtitles. The originals are left untouched. The test episode (24 minutes, 1080p) went from 762 to 157 MB: at that size, a 128 GB card holds about 750 episodes.
@@ -138,16 +140,18 @@ The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi tha
 | Folder | Contents |
 |---|---|
 | `tv/` | the program: Lua script for mpv, launcher, tests, AppImage |
-| `conversione/` | episode conversion and its tests |
-| `anteprima/` | interactive preview of the interface |
-| `PRODUCT.md` | product decisions (in Italian) |
+| `convert/` | episode conversion and its tests |
+| `preview/` | interactive preview of the interface, in English only |
+| `PRODUCT.md` | product decisions |
 
 ## Development
 
+Every text on screen is in `tv/mpv/languages.lua`: to add a language, copy a block and translate it.
+
 ```bash
 python3 tv/test_minitv.py             # about four minutes, requires mpv and ffmpeg
-python3 conversione/test_converti.py
-tv/appimage/crea.sh APPIMAGETOOL RUNTIME
+python3 convert/test_convert.py
+tv/appimage/build.sh APPIMAGETOOL RUNTIME
 ```
 
 ## To do

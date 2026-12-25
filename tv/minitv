@@ -1,25 +1,28 @@
 #!/bin/sh
-# Uso: minitv [CARTELLA_DELLE_SERIE] [opzioni di mpv]
-# Senza cartella usa MiniTV nella home, creata al primo avvio.
-# Tasti: su/giù scorrono, Invio avvia o mette in pausa (tenuto: spegne),
-#        sinistra/destra volume (nel menu: episodio), M muto (tenuto: sottotitoli,
-#        premuto ancora: audio), Esc chiude.
-# Con MINITV_PC=1 (AppImage): A/D indietro e avanti di 10 secondi, Pag su/giù episodio
-#        prima e dopo, F o doppio clic schermo intero.
-qui=$(dirname "$(readlink -f "$0")")
+# Usage: minitv [SERIES_FOLDER] [mpv options]
+# Without a folder it uses MiniTV in the home directory, created on first launch.
+# Keys: up/down scroll, Enter plays or pauses (held: turns off),
+#       left/right volume (in the menu: episode), M mutes (held: subtitles, pressed again: audio;
+#       held in the menu: language), Esc quits.
+# With MINITV_PC=1 (AppImage): A/D back and forward 10 seconds, Page Up/Down previous and
+#       next episode, F or double click full screen.
+here=$(dirname "$(readlink -f "$0")")
 case "$1" in
-    ""|-*) serie=$HOME/MiniTV; mkdir -p "$serie" || exit 1 ;;
-    *) serie=$1; shift ;;
+    ""|-*) dir=$HOME/MiniTV; mkdir -p "$dir" || exit 1 ;;
+    *) dir=$1; shift ;;
 esac
-[ -d "$serie" ] || { echo "Cartella non trovata: $serie" >&2; exit 1; }
-MINITV_SERIE=$(realpath "$serie") || exit 1
-umask 077     # lo stato può contenere link con password
-MINITV_STATO=${MINITV_STATO:-${XDG_STATE_HOME:-$HOME/.local/state}/minitv/stato.json}
-mkdir -p "$(dirname "$MINITV_STATO")" || exit 1
-export MINITV_SERIE MINITV_STATO
-# Lo schermo intero dell'ultima volta, sullo stesso monitor. LC_ALL=C: con un nome non UTF-8 sed passerebbe
-# a mpv anche il resto dello stato, link e password compresi
+[ -d "$dir" ] || { echo "Folder not found: $dir" >&2; exit 1; }
+MINITV_DIR=$(realpath "$dir") || exit 1
+umask 077     # the state can contain links with passwords
+MINITV_STATE=${MINITV_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/minitv/state.json}
+state_dir=$(dirname "$MINITV_STATE")
+mkdir -p "$state_dir" || exit 1
+# Version 0.1.0 used another file name
+[ -f "$MINITV_STATE" ] || [ ! -f "$state_dir/stato.json" ] || cp "$state_dir/stato.json" "$MINITV_STATE"
+export MINITV_DIR MINITV_STATE
+# Last time's full screen, on the same monitor. LC_ALL=C: with a name that is not UTF-8, sed would also
+# pass the rest of the state on to mpv, links and passwords included
 monitor=
-[ -z "$MINITV_PC" ] || [ ! -f "$MINITV_STATO" ] || monitor=$(LC_ALL=C sed -n 's/.*"monitor": *"\([^"\]*\)".*/\1/p' "$MINITV_STATO")
+[ -z "$MINITV_PC" ] || [ ! -f "$MINITV_STATE" ] || monitor=$(LC_ALL=C sed -n 's/.*"monitor": *"\([^"\]*\)".*/\1/p' "$MINITV_STATE")
 [ -z "$monitor" ] || set -- --fs-screen-name="$monitor" --fs "$@"
-exec mpv --config-dir="$qui/mpv" "$@"
+exec mpv --config-dir="$here/mpv" "$@"

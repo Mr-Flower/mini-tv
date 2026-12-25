@@ -1,10 +1,10 @@
 #!/bin/sh
-qui=$(dirname "$(readlink -f "$0")")
+here=$(dirname "$(readlink -f "$0")")
 if ! command -v mpv >/dev/null; then
-    testo="Mini TV ha bisogno di mpv. Installalo dal gestore dei programmi e riprova."
-    echo "$testo" >&2
-    kdialog --error "$testo" 2>/dev/null || zenity --error --text="$testo" 2>/dev/null
+    text="Mini TV needs mpv. Install it with your package manager and try again."
+    echo "$text" >&2
+    kdialog --error "$text" 2>/dev/null || zenity --error --text="$text" 2>/dev/null
     exit 1
 fi
 export MINITV_PC=1
-exec "$qui/minitv" "$@" --wayland-app-id=minitv
+exec "$here/minitv" "$@" --wayland-app-id=minitv

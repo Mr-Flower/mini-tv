@@ -4,34 +4,35 @@
 
 web
 
-L'anteprima è una pagina web; l'interfaccia finale è disegnata da uno script per mpv su Raspberry Pi 4 e deve usare solo ciò che mpv sa disegnare: testo, forme piene, immagini.
+The preview is a web page; the final interface is drawn by an mpv script on a Raspberry Pi 4 and can only use what mpv can draw: text, solid shapes, images.
 
 ## Stack
-delegated: anteprima in un solo file HTML statico, senza dipendenze.
+delegated: preview in a single static HTML file, with no dependencies.
 
 ## Users
-Chi possiede la mini TV, seduto alla scrivania a 30-50 cm dallo schermo, spesso mentre fa altro. Vuole accendere e continuare la serie da dove era rimasto.
+Whoever owns the mini TV, sitting at a desk 30-50 cm from the screen, often while doing something else. They want to turn it on and carry on with the series from where they left off.
 
 ## Product Purpose
-Una piccola TV autonoma che riproduce in ordine gli episodi delle serie caricate in cartelle. Funziona se in un gesto si riprende a guardare.
+A small standalone TV that plays in order the episodes of the series loaded in folders. It works if one gesture is enough to go back to watching.
 
 ## Operating Context
-Schermo da 7 pollici, 1024x600 (o da 5, 800x480), dentro un case stampato in 3D. Nessuna tastiera, nessun touch: solo due manopole rotative che si possono premere.
+A 7-inch, 1024x600 screen (or 5-inch, 800x480) inside a 3D-printed case. No keyboard, no touch: only two rotary knobs that can be pressed.
 
 ## Capabilities and Constraints
-- Le serie stanno in `MiniTV`, nella home, sia su PC sia su Raspberry. Una cartella per serie; il nome della cartella è il nome nel menu.
-- Manopola serie: gira per scorrere, premi per avviare o mettere in pausa, tieni premuto per spegnere.
-- Girare la manopola serie durante un episodio apre il menu e mette in pausa; dopo 15 secondi senza comandi l'episodio riprende.
-- Manopola volume: gira per regolare, premi per il muto, tieni premuto per scegliere i sottotitoli e, premendo ancora, l'audio. Nel menu gira per scegliere l'episodio.
-- Serie ed episodio cambiano solo su conferma. Gli episodi vanno in fila; a fine serie si torna al menu.
-- Ogni serie ricorda episodio, minuto, sottotitoli e audio.
-- Versione PC (AppImage): stessa interfaccia da tastiera, più avanti e indietro, schermo intero.
-- I sottotitoli stanno in basso e non vanno coperti durante la visione.
+- Series live in `MiniTV`, in the home directory, both on PC and on Raspberry Pi. One folder per series; the folder name is the name in the menu.
+- Series knob: turn to scroll, press to play or pause, hold to turn off.
+- Turning the series knob during an episode opens the menu and pauses; after 15 seconds without input the episode resumes.
+- Volume knob: turn to adjust, press to mute, hold to choose the subtitles and, pressing again, the audio. In the menu, turn to choose the episode and hold to choose the language.
+- Series and episode only change when confirmed. Episodes play one after another; at the end of a series you return to the menu.
+- Each series remembers its episode, position, subtitles and audio.
+- The interface is in English by default, and can be switched to Italian, French, Spanish or German.
+- PC version (AppImage): same interface from the keyboard, plus back and forward, full screen and picture scaling, remembered for each series and channel.
+- Subtitles sit at the bottom and must not be covered while watching.
 
 ## Evidence on Hand
-Nell'anteprima nomi, episodi e immagini sono di esempio.
+In the preview, names, episodes and images are examples.
 
 ## Product Principles
-- Un gesto per continuare a guardare.
-- Tutto si legge a mezzo metro.
-- Mai coprire il video senza che sia stato chiesto.
+- One gesture to keep watching.
+- Everything is readable from half a metre.
+- Never cover the video unless asked.

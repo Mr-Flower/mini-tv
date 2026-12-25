@@ -142,6 +142,7 @@ The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi tha
 | `tv/` | the program: Lua script for mpv, launcher, tests, AppImage |
 | `convert/` | episode conversion and its tests |
 | `preview/` | interactive preview of the interface, in English only |
+| `images/` | the pictures on this page |
 | `PRODUCT.md` | product decisions |
 
 ## Development

@@ -274,46 +274,58 @@ local function set_scale(x)
     local c = m.crop
     mp.set_property_number("panscan", m.scale == "fill" and 1 or 0)
     mp.set_property_bool("keepaspect", m.scale ~= "stretch")
-    if c and m.scale ~= "original" and c.file == mp.get_property("path") then crop(c.w, c.h, c.n) else crop() end
+    if type(c) == "table" and type(c.n) == "number" and m.scale ~= "original" and c.file == mp.get_property("path")
+        and c.w == mp.get_property_number("current-tracks/video/demux-w") and c.h == mp.get_property_number("current-tracks/video/demux-h") then
+        crop(c.w, c.h, c.n)
+    else crop() end
 end
 
 -- Width of the black bar found on both sides of the current frame, or nil if the frame is too dark to tell.
 local function side_bar(frame)
-    local function black(x)
+    local function lit(x)      -- share of the column that is not black
+        local on, rows = 0, 0
         for y = math.floor(frame.h / 40), frame.h - 1, math.ceil(frame.h / 20) do
             local b, g, r = frame.data:byte(y * frame.stride + x * 4 + 1, y * frame.stride + x * 4 + 3)
-            if math.max(r, g, b) > 40 then return false end
+            rows = rows + 1
+            if math.max(r, g, b) > 40 then on = on + 1 end
         end
-        return true
+        return on / rows
     end
+    local function black(x) return lit(x) == 0 end
     local n, limit = 0, math.floor(frame.w / 4)
     while n < limit and black(n) and black(frame.w - 1 - n) do n = n + 1 end
-    return n < limit and n or nil
+    if n >= limit then return end
+    -- A real bar ends in a straight edge, lit along most of its height; a title on a black background does not.
+    if n > frame.w / 12 and (lit(n + 4) < 0.6 or lit(frame.w - 5 - n) < 0.6) then return end
+    return n
 end
 
--- Ten frames decide for the first episode. For the next ones a single frame with the same bars is enough.
+-- Twenty frames, two seconds apart, decide for the first episode: some 16:9 ones open with old 4:3 footage. For the next ones a single frame with the same bars is enough.
 local function check_bars(x)
     local v = mp.get_property_native("video-params")
     if not v or not v.w then return end
     if v.w / v.h < 1.5 or math.abs((v.par or 1) - 1) > 0.01 then bar_n = math.huge return end
     local frame = mp.command_native({ name = "screenshot-raw", flags = "video" })
     local n = frame and frame.w == v.w and frame.h == v.h and side_bar(frame)
-    bar_t = mp.get_time() + (n and bar_n < 10 and 1 or 5)
+    bar_t = mp.get_time() + (n and bar_n < 20 and 2 or 5)
     if not n then return end
     bar, bar_n = math.min(bar or n, n), bar_n + 1
     local m, shape = memory(x), (v.w - 2 * bar) / v.h
     local c = m.crop
     if shape > 1.42 then
         m.crop, bar_n = nil, math.huge      -- the picture reaches the sides
-    elseif shape > 1.28 and (bar_n >= 10 or c and c.w == v.w and c.h == v.h and math.abs(n + 2 - c.n) <= 2) then
-        m.crop = { w = v.w, h = v.h, n = bar + 2, file = mp.get_property("path") }      -- two more pixels hide the blurred edge
-        crop(v.w, v.h, bar + 2)
+    elseif shape > 1.28 and (bar_n >= 20 or type(c) == "table" and c.w == v.w and c.h == v.h and math.abs(n - (c.bar or -9)) <= 2) then
+        -- Two more pixels hide the blurred edge. In multiples of 4: with an odd crop mpv crashes when it saves a frame.
+        m.crop = { w = v.w, h = v.h, bar = bar, n = math.ceil((bar + 2) / 4) * 4, file = mp.get_property("path") }
+        crop(v.w, v.h, m.crop.n)
     end
 end
 
 -- Playback --------------------------------------------------------------------------------------------
 
+local opened     -- series the loaded file was opened for: while it loads, the menu may already be on another one
 local function open(x, paused, back)
+    opened = x
     local i, t = shown(x)
     t = math.max(0, t - (back or 0))
     local path = is_link(x.eps[i]) and x.eps[i] or x.dir .. "/" .. x.eps[i]
@@ -325,8 +337,9 @@ local function open(x, paused, back)
         mp.set_property("sid", "auto")
         mp.set_property("aid", "auto")
         mp.commandv("loadfile", path)
-    elseif back then
-        mp.commandv("seek", t, "absolute+exact")
+    else
+        set_scale(x)    -- the same link can be in two series
+        if back then mp.commandv("seek", t, "absolute+exact") end
     end
     mp.set_property_bool("pause", paused)
 end
@@ -347,7 +360,7 @@ local preview = mp.add_timeout(0.25, function()
     local saved_frame = memory(x).frame == e and utils.file_info(photo(x))
     -- A note means the link has just failed: do not retry on our own.
     if t > 0 and not saved_frame and not note then return open(x, true) end
-    loaded, ready = nil, false
+    loaded, ready, opened = nil, false, x
     if saved_frame and (t > 0 or x.live) then
         no_crop()
         mp.set_property("start", "none")
@@ -371,6 +384,7 @@ local function store()
     local x = playing()
     local e = x and ready and (mode == "play" or mode == "pause") and x.eps[(current(x))]
     if e and is_link(e) then
+        save_state()    -- first the position, whatever happens to the frame
         memory(x).frame = mp.commandv("screenshot-to-file", photo(x), "video") and e or nil
     end
     save_state()
@@ -498,7 +512,7 @@ end
 
 local PROP = { sub = "sid", audio = "aid" }
 -- Version 0.1.0 saved the choices with their Italian names
-local OLD = { Nessuno = "none", Italiano = "it", Inglese = "en", Francese = "fr", Spagnolo = "es", Tedesco = "de", Portoghese = "pt", Giapponese = "ja" }
+local OLD = { Nessuno = "none", Italiano = "it", Inglese = "en", Francese = "fr", Spagnolo = "es", Tedesco = "de", Portoghese = "pt", Giapponese = "ja", Traccia = "track" }
 
 -- Items of a panel. key is what gets saved: unlike the name, it does not depend on the language on screen.
 local function tracks(what)
@@ -524,15 +538,16 @@ end
 
 -- A choice made for a series applies to all its episodes; otherwise the file decides.
 mp.register_event("file-loaded", function()
-    local x = mode == "menu" and shows[sel] or playing()
+    local x = opened
     if not x then return end
     set_scale(x)
     for what, prop in pairs(PROP) do
         local want = memory(x)[what]
-        local old = want and want:gsub("^%a+", OLD)
-        for _, s in ipairs(want and tracks(what) or {}) do
-            if s.key == want or s.key == old then mp.set_property(prop, s.id) end
+        local id, old
+        for _, s in ipairs(type(want) == "string" and tracks(what) or {}) do
+            if s.key == want then id = s.id elseif s.key == want:gsub("^%a+", OLD) then old = s.id end
         end
+        if id or old then mp.set_property(prop, id or old) end
     end
 end)
 

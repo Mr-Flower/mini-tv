@@ -19,7 +19,7 @@
 ::selection { background: var(--case); color: var(--ink); }
 body { min-height: 100vh; background: var(--desk); color: var(--desk-ink); font: 500 16px/1.5 "M PLUS Rounded 1c", sans-serif; display: grid; justify-items: center; align-content: center; gap: 28px; padding: 28px 24px 36px; }
 
-/* Frontale: 159,5 x 88,8 mm, 7,34 px per mm */
+/* Front: 159.5 x 88.8 mm, 7.34 px per mm */
 .fit { position: relative; }
 .tv { position: absolute; left: 0; top: 0; width: 1171px; height: 652px; transform-origin: 0 0; background: var(--case); border-radius: 36px; box-shadow: 0 26px 44px -18px rgb(23 38 43 / .55); }
 .tv::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 26px solid; border-color: #ff9240 #ee6c0f var(--case-edge) #ff8630; }
@@ -31,7 +31,7 @@ body { min-height: 100vh; background: var(--desk); color: var(--desk-ink); font:
 .knob.down svg { scale: .95; }
 #kSeries { top: 135px; } #kVol { top: 399px; }
 
-/* Schermo */
+/* Screen */
 .lcd > * { position: absolute; }
 canvas { inset: 0; }
 video { inset: 0; width: 800px; height: 480px; object-fit: contain; background: #000; }
@@ -75,7 +75,7 @@ b, h1, h2 { font-weight: 800; }
 #dark { inset: 0; background: #000; }
 [hidden] { display: none !important; }
 
-/* Guida sotto la TV */
+/* Guide below the TV */
 .guide { width: min(1171px, 100%); display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 20px 40px; }
 .guide h1, .guide h2 { font-size: 18px; line-height: 1.3; margin-bottom: 4px; }
 .guide p { color: var(--desk-soft); } kbd { font: inherit; font-weight: 800; color: var(--desk-ink); }

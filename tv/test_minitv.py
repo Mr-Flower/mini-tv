@@ -269,12 +269,14 @@ with tempfile.TemporaryDirectory() as tmp:
     # A 4:3 picture inside a 16:9 frame loses its side bars; when the next episode is really 16:9 it is shown whole.
     bars = Path(tmp, "bars", "Old")
     clip(bars / "03.mkv")
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=240x180:r=10:d=30", "-vf", "pad=320:180:40:0", "-c:v", "libx264", "-preset", "ultrafast", bars / "01.mkv"], check=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=240x180:r=10:d=70", "-vf", "pad=320:180:40:0", "-c:v", "libx264", "-preset", "ultrafast", bars / "01.mkv"], check=True)
     shutil.copy(bars / "01.mkv", bars / "02.mkv")
     tv = Tv(tmp, bars.parent)
-    tv.tap("ENTER", 13)
+    tv.tap("ENTER", 43)
     crop = tv.get("video-crop")
-    assert re.fullmatch(r"23\dx180\+4[1-3]\+0", crop), crop
+    assert crop == "232x180+44+0", crop
+    tv.cmd("screenshot-to-file", str(Path(tmp, "frame.jpg")), "video")
+    assert tv.p.poll() is None, "with an odd crop mpv crashes here"
     tv.tap("z", 0.3)
     assert tv.get("video-crop") == crop, "on the TV Z does nothing"
     tv.close()
@@ -296,10 +298,10 @@ with tempfile.TemporaryDirectory() as tmp:
     tv = Tv(tmp, bars.parent, MINITV_PC="1")
     assert look() == (crop, 1, True), look()
     tv.tap("ENTER", 0.5)
-    tv.cmd("set_property", "time-pos", 29)
+    tv.cmd("set_property", "time-pos", 69)
     time.sleep(4)
     assert tv.file() == "02.mkv" and look() == (crop, 1, True), "same bars in the next episode"
-    tv.cmd("set_property", "time-pos", 29)
+    tv.cmd("set_property", "time-pos", 69)
     time.sleep(4)
     assert tv.file() == "03.mkv" and look() == ("", 1, True), look()
     tv.close()

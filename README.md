@@ -26,7 +26,7 @@ The same program also runs on a Linux PC, as an AppImage. The interface is in En
 
 ## Using it on a PC
 
-You need `mpv` 0.36 or later. Download the AppImage from the releases page, then:
+You need `mpv` 0.37 or later. Download the AppImage from the releases page, then:
 
 ```bash
 chmod +x MiniTV-x86_64.AppImage
@@ -96,7 +96,7 @@ http://server/series/episode2.mkv
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
 - A damaged file is skipped. If a link does not respond, you return to the menu with a message.
 - A live channel has no progress bar or resume and keeps playing behind the menu; after a pause of more than 20 seconds it jumps back to live.
-- 4:3 series stay in 4:3, with black bars at the sides. If the bars are part of the video itself, they are cropped after a few seconds, so on a screen that is not 16:9 you do not get a black border all around.
+- 4:3 series stay in 4:3, with black bars at the sides. If the bars are part of the video itself, they are cropped, so on a screen that is not 16:9 you do not get a black border all around. The first time this takes about 40 seconds of playback, then it is almost immediate. Live channels are never cropped: on a PC, use Z.
 
 To try it without any hardware, open `preview/index.html` in a browser.
 
@@ -149,7 +149,7 @@ The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi tha
 Every text on screen is in `tv/mpv/languages.lua`: to add a language, copy a block and translate it.
 
 ```bash
-python3 tv/test_minitv.py             # about four minutes, requires mpv and ffmpeg
+python3 tv/test_minitv.py             # about six minutes, requires mpv and ffmpeg
 python3 convert/test_convert.py
 tv/appimage/build.sh APPIMAGETOOL RUNTIME
 ```

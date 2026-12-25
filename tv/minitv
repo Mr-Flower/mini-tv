@@ -5,7 +5,7 @@
 #       left/right volume (in the menu: episode), M mutes (held: subtitles, pressed again: audio;
 #       held in the menu: language), Esc quits.
 # With MINITV_PC=1 (AppImage): A/D back and forward 10 seconds, Page Up/Down previous and
-#       next episode, F or double click full screen.
+#       next episode, F or double click full screen, Z how the picture fits the screen.
 here=$(dirname "$(readlink -f "$0")")
 case "$1" in
     ""|-*) dir=$HOME/MiniTV; mkdir -p "$dir" || exit 1 ;;

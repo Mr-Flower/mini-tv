@@ -61,7 +61,7 @@ return {
         subtitles = "Subtítulos", audio = "Audio", press_audio = "Pulsar: audio", language = "Idioma", none = "Ninguno", track = "Pista",
         volume = "Volumen", muted = "Silencio", connecting = "Conectando…",
         picture = "Imagen: %s", scales = { auto = "Automática", original = "Original", fill = "Llenar la pantalla", stretch = "Estirar" },
-        off = "Apagando", off_pc = { "La posición está guardada." }, off_tv = { "La posición está guardada. Para volver a", "encender, pulsa el mando de las series." },
+        off = "Apagando", off_pc = { "La posición está guardada." }, off_tv = { "La posición está guardada. Para volver a", "encender, pulsa el botón de las series." },
         hold = "Sigue pulsando", hold_text = { "La TV se apaga cuando la barra se llena.", "Suelta para cancelar." },
         empty = "No hay series", empty_pc = "Pon una carpeta por serie en", empty_tv = { "Desde el PC, abre la carpeta de red MiniTV", "y copia una carpeta por serie." },
         empty_end = "Aparecerán aquí solas.",

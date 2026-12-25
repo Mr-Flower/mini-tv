@@ -273,15 +273,18 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("PGDWN", 1)
     tv.close()
     s = json.loads(tv.state.read_text())
-    tv.state.write_text(json.dumps({**s, "monitor": "DP-1"}, separators=(",", ":")))
+    # Un nome non UTF-8 (elenchi .m3u in Latin-1) non deve far finire i link tra gli argomenti di mpv.
+    testo = json.dumps({"serie": {"Caff@ TV": {"t": 0, "file": "http://x/a.ts?password=SEGRETA"}, **s["serie"]}, "monitor": "DP-1", "ultima": "Serie"}, separators=(",", ":"))
+    tv.state.write_bytes(testo.encode().replace(b"@", b"\xe8"))
     tv = Tv(tmp, **pc)
     assert tv.get("fullscreen") and tv.get("fs-screen-name") == "DP-1", "si riapre a schermo intero sullo stesso monitor"
+    assert b"SEGRETA" not in Path(f"/proc/{tv.p.pid}/cmdline").read_bytes()
     tv.tap("ESC")
     assert not tv.get("fullscreen")
     tv.tap("ESC")
     tv.p.wait(timeout=5)
     tv.close()
-    assert json.loads(tv.state.read_text())["monitor"] == "DP-1", "uscire con Esc non fa dimenticare il monitor"
+    assert json.loads(tv.state.read_text(errors="replace"))["monitor"] == "DP-1", "uscire con Esc non fa dimenticare il monitor"
     tv = Tv(tmp, **pc)
     tv.tap("f")
     tv.tap("ENTER", 1)
@@ -300,7 +303,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("ENTER", 1)
     tv.tap("ENTER", 1)
     tv.close()
-    m = json.loads(tv.state.read_text())["serie"]["Serie"]
+    m = json.loads(tv.state.read_text(errors="replace"))["serie"]["Serie"]
     assert m["file"] == "Serie - S01E04.mkv" and m["t"] >= 12, m
     # L'ultimo episodio cancellato mentre lo si guarda: la serie è finita, non ricomincia da sola.
     Path(tmp, "MiniTV", "Serie", "Serie - S01E04.mkv").chmod(0o644)
@@ -402,7 +405,7 @@ with tempfile.TemporaryDirectory() as tmp:
         tv.tap("ENTER", 2)
         tv.tap("ENTER", 1)
         tv.close()
-        assert (dentro / ".._.._Fuori.jpg").exists() and not Path(tmp, "Fuori.jpg").exists()
+        assert (dentro / "..%2F..%2FFuori.jpg").exists() and not Path(tmp, "Fuori.jpg").exists()
     finally:
         hls.kill()
         hls.wait()

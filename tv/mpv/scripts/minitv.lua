@@ -8,7 +8,7 @@ local assdraw = require "mp.assdraw"
 local ROOT = os.getenv("MINITV_SERIE") or ""
 local PC = os.getenv("MINITV_PC")       -- versione per PC: avanti e indietro, schermo intero
 local STATE = os.getenv("MINITV_STATO") or "stato.json"
-local PHOTOS = STATE:match("^(.*/)") or ""     -- l'ultimo fotogramma delle serie da link sta accanto allo stato
+local PHOTOS = STATE:match("^(.*/)") or ""     -- l'ultimo fotogramma di serie da link e canali sta accanto allo stato
 
 local VIDEO = {}
 for e in ("mkv mp4 avi m4v mov webm ts m2ts mpg mpeg wmv flv ogm"):gmatch("%S+") do VIDEO[e] = true end
@@ -264,7 +264,9 @@ local function open(x, paused, back)
 end
 
 -- Il nome di un canale viene dal file .m3u e può contenere barre
-local function photo(x) return PHOTOS .. x.name:gsub("[/%c]", "_") .. ".jpg" end
+local function photo(x)
+    return PHOTOS .. x.name:gsub("[/%%%c]", function(c) return ("%%%02X"):format(c:byte()) end) .. ".jpg"
+end
 
 local preview = mp.add_timeout(0.25, function()
     local x = shows[sel]

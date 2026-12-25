@@ -263,7 +263,8 @@ local function open(x, paused, back)
     mp.set_property_bool("pause", paused)
 end
 
-local function photo(x) return PHOTOS .. x.name .. ".jpg" end
+-- Il nome di un canale viene dal file .m3u e può contenere barre
+local function photo(x) return PHOTOS .. x.name:gsub("[/%c]", "_") .. ".jpg" end
 
 local preview = mp.add_timeout(0.25, function()
     local x = shows[sel]
@@ -273,8 +274,11 @@ local preview = mp.add_timeout(0.25, function()
     if not is_link(e) then return open(x, true) end
     if e == loaded then return end
     -- Un link è lento ad aprirsi: al suo posto si mostra il fotogramma salvato, se è di questo episodio.
+    local saved_photo = memory(x).foto == e and utils.file_info(photo(x))
+    -- Un avviso vuol dire che il link è appena fallito: non si riprova da soli.
+    if t > 0 and not saved_photo and not note then return open(x, true) end
     loaded, ready = nil, false
-    if t > 0 and memory(x).foto == e and utils.file_info(photo(x)) then
+    if saved_photo and (t > 0 or x.live) then
         mp.set_property("start", "none")
         mp.set_property_bool("pause", true)
         mp.commandv("loadfile", photo(x))
@@ -287,16 +291,16 @@ local function remember()
     local x = playing()
     if not x or x.live or not ready or (mode ~= "play" and mode ~= "pause") then return end
     local m, t = memory(x), mp.get_property_number("time-pos")
-    if not t then return end
-    m.file, m.t, m.dur = x.eps[(current(x))], t, mp.get_property_number("duration")
-    return x, m
+    if t then m.file, m.t, m.dur = x.eps[(current(x))], t, mp.get_property_number("duration") end
 end
 
 -- Quando si smette di guardare: posizione e, per i link, il fotogramma da mostrare nel menu.
 local function store()
-    local x, m = remember()
-    if x and is_link(m.file) then
-        m.foto = mp.commandv("screenshot-to-file", photo(x), "video") and m.file or nil
+    remember()
+    local x = playing()
+    local e = x and ready and (mode == "play" or mode == "pause") and x.eps[(current(x))]
+    if e and is_link(e) then
+        memory(x).foto = mp.commandv("screenshot-to-file", photo(x), "video") and e or nil
     end
     save_state()
 end
@@ -596,6 +600,8 @@ end
 
 local function draw()
     local out, held = {}, serie_down and mp.get_time() - serie_down or 0
+    -- Senza un video aperto mpv lascia a schermo i resti di quello prima
+    if not mp.get_property_native("video-params") then out[1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, BLACK, 1) end
     if mode == "off" then
         draw_full(out, "Spengo la TV", PC and { "La posizione è salvata." }
             or { "La posizione è salvata. Per", "riaccendere premi la manopola serie." })

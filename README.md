@@ -79,7 +79,7 @@ http://server/series/episode2.mkv
 - A link to a **video file** (`.mkv`, `.mp4`...) is an episode: episodes play in the order they are written and the position is remembered. To resume midway, the server must support seeking within the file, as NAS devices and Jellyfin usually do.
 - **Any other link**, including `.ts` ones, is a live channel and becomes a menu entry, named after its `#EXTINF` line. If it is the only one in the folder, it takes the folder name.
 - An `.m3u` placed directly in the main folder takes the name of the file.
-- The menu shows the last frame you watched, saved when you pause, open the menu or turn the TV off: the link itself is not opened. After a power cut, or if the system closes the program, the frame may be older than the saved position.
+- For series and live channels alike, the menu shows the last frame you watched, saved when you pause, open the menu or turn the TV off, so the link does not have to be opened. If there is no saved frame yet, a series you have already started is loaded from its link, which can take a moment; anything you have never watched has a dark background. After a power cut, or if the system closes the program, the frame may be older than the saved position.
 - The position is tied to the link: if it changes (new server or new password), the series restarts from the first episode.
 - Links may contain passwords: do not share these files.
 

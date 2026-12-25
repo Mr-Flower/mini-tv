@@ -353,6 +353,10 @@ with tempfile.TemporaryDirectory() as tmp:
         tv.tap("DOWN", 0.6)
         tv.tap("DOWN", 0.6)
         assert tv.get("path") is None
+        tv.tap("UP", 1)
+        assert tv.file() == "Canale.jpg", "anche un canale mostra l'ultimo fotogramma visto"
+        tv.tap("DOWN", 1)
+        assert tv.get("path") is None
         tv.tap("ENTER", 1.5)
         assert tv.get("path") is None and tv.get("idle-active"), "link che non risponde: si torna al menu"
         tv.tap("DOWN")
@@ -384,6 +388,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert tv.file() == "diretta.ts"
         tv.close()
         assert json.loads(tv.state.read_text())["serie"]["Zeta"].get("dur") is None, "un link .ts è una diretta"
+        Path(tmp, "Serie.jpg").unlink()
+        tv = Tv(tmp, liste, **pc)
+        tv.tap("UP", 1.5)
+        assert tv.file() == "64432.mkv" and tv.get("pause") and tv.get("time-pos") > 5, "senza fotogramma salvato si carica il punto vero"
+        tv.close()
+        # Il nome di un canale viene dall'elenco: non deve poter scrivere fuori dalla cartella dello stato.
+        dentro = Path(tmp, "a", "b")
+        dentro.mkdir(parents=True)
+        Path(tmp, "strani").mkdir()
+        Path(tmp, "strani", "x.m3u").write_text(f"#EXTINF:-1,../../Fuori\n{base}/diretta.ts\n#EXTINF:-1,Zeta\n{base}/diretta.ts?2\n")
+        tv = Tv(dentro, Path(tmp, "strani"), **pc)
+        tv.tap("ENTER", 2)
+        tv.tap("ENTER", 1)
+        tv.close()
+        assert (dentro / ".._.._Fuori.jpg").exists() and not Path(tmp, "Fuori.jpg").exists()
     finally:
         hls.kill()
         hls.wait()

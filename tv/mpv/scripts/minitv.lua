@@ -22,9 +22,11 @@ local T = LANGUAGES[1]                  -- texts in the current language
 
 local MENU_BACK, MENU_WARN = 15, 5      -- seconds without input before returning to the episode
 local HOLD, HOLD_OFF = 0.4, 2           -- long press, and how long it takes to turn off
--- "Are you still watching?": after some episodes in a row with no input (1 to 3, chosen with T; 0, the default, is never) or, for a live channel, some seconds.
+-- "Are you still watching?": after some episodes in a row with no input or, for a live channel, some hours (1 to 3, chosen with T; 0, the default, is never).
 local TEST = tonumber(os.getenv("MINITV_ASK") or "")     -- the tests shorten the seconds
-local ASK_LIVE, ASK_OFF = TEST or 3 * 3600, TEST or 60     -- the last one: no answer, turns off
+local HOUR, ASK_OFF = TEST or 3600, TEST or 60     -- the last one: no answer, turns off
+local RETRY, RETRY_FOR = 3, 600         -- a link that drops is opened again every few seconds, for ten minutes
+local STALL, STEADY = 30, 60            -- stuck this long, a link counts as dropped; playing this long, it is fine again
 local BACK, LONG_PAUSE = 5, 60          -- seconds repeated when resuming, after a pause at least this long
 
 local shows = {}                        -- { name =, dir =, eps = { relative paths or links }, titles = { [link] = title }, live = }
@@ -39,7 +41,9 @@ local vol_t, toast_t, sub_t, idle_t, off_t, seek_t = 0, 0, 0, 0, 0, 0
 local kind, subs, sub_at = "sub", {}, 1      -- open panel: "sub" (subtitles), "audio" or "language"
 local series_down, was_paused, vol_down, vol_long    -- when each knob was pressed
 local slide = 0
-local cut_path, cut_t                   -- where the last link was cut off
+local cut_path, cut_t, cut_n            -- where the last link was cut off, and how many times in a row
+local lost_t, next_t                    -- when a link that was playing dropped, and when the next episode started by itself
+local moved_p, moved_t = nil, 0         -- last position seen, and when it last changed
 local touched, alone = mp.get_time(), 0     -- last time a knob or a key was used, and episodes finished since then
 local help                              -- the keys are on screen: the mode H was pressed in
 local asked_t                           -- when "Are you still watching?" appeared
@@ -409,6 +413,7 @@ local function open_menu()
 end
 
 local function play(x)
+    if at ~= x.name or lost_t and mp.get_time() - lost_t > RETRY_FOR then lost_t, next_t = nil, nil end
     local away = at ~= x.name or paused_t and mp.get_time() - paused_t > LONG_PAUSE
     at, saved.last, mode, note, pick = x.name, x.name, "play", nil, nil
     preview:kill()
@@ -428,23 +433,41 @@ local function ask()
     mp.set_property_bool("pause", true)
 end
 
+local retry = mp.add_timeout(RETRY, function()
+    local x = playing()
+    if mode == "play" and x and not loaded then open(x, false, not x.live and memory(x).t > 0 and BACK or nil) end
+end, true)
+
 -- Moves to the next episode; at the end of the series goes back to the first one and to the menu.
 local function advance(broken)
-    local path = loaded
+    local path, was_ready, now = loaded, ready, mp.get_time()
     loaded, ready = nil, false
     scan()      -- a new episode may have arrived in the meantime
     local x = playing()
     if not x then return open_menu() end
     local m, i = memory(x), (current(x))
     local link = is_link(x.eps[i])
-    -- When the network drops, mpv sees a normal end. Twice at the same point: the declared duration is what is wrong.
-    local cut = link and not broken and m.dur and m.t < m.dur - 30 and not (cut_path == path and math.abs(m.t - cut_t) < 5)
-    if cut then cut_path, cut_t = path, m.t end
+    -- When the network drops, mpv sees a normal end. Three times at the same point, each time
+    -- after really playing the seconds that are repeated: the declared duration is what is wrong.
+    local cut = link and not x.live and not broken and m.dur and m.t < m.dur - 30
+    if cut or link and broken and not x.live then
+        local again = cut_path == path
+        local same = again and was_ready and now - opened_t >= BACK - 1 and math.abs(m.t - cut_t) < 1
+        cut_n = same and cut_n + 1 or 1
+        -- A new drop during the repeated seconds must not move the position back each time
+        if again and m.t < cut_t and m.t > cut_t - BACK - 1 then m.t = cut_t end
+        cut_path, cut_t = path, m.t
+        cut = cut and cut_n < 3
+    end
+    if (x.live or cut or link and broken) and (lost_t and now - lost_t < RETRY_FOR or next_t and now - next_t < STEADY) then
+        retry:kill() retry:resume()
+        return
+    end
     local f = broken and not link and path and io.open(path, "r")
     if f then f:close() end
     if x.live or cut or broken and not f then     -- the position stays where it was
         open_menu()
-        from_play = false
+        from_play, lost_t, next_t = false, nil, nil
         note = not link and T.unreadable
             or broken and T.unreachable or T.interrupted
         return
@@ -461,6 +484,7 @@ local function advance(broken)
         note = broken and T.skipped:format(label) or T.finished
     else
         play(x)
+        lost_t, next_t = nil, mp.get_time()     -- the network may have dropped while the end was playing from the cache
         alone = alone + 1
         if ask_after() > 0 and alone >= ask_after() then ask() else
             local next_label, title = episode(x, i + 1)
@@ -474,10 +498,25 @@ mp.register_event("playback-restart", function()
     local x = playing()     -- a live stream can be a list pointing to another address
     ready = loaded ~= nil and (mp.get_property("path") == loaded or x ~= nil and x.live == true)
 end)
+local function ended(broken)
+    if ready and not lost_t then lost_t = mp.get_time() end
+    if mode == "play" then advance(broken) else loaded, ready = nil, false end
+end
 mp.register_event("end-file", function(e)
-    if e.reason ~= "eof" and e.reason ~= "error" then return end
-    if mode == "play" then advance(e.reason == "error") else loaded, ready = nil, false end
+    if mode == "play" and not loaded then return end     -- the stuck file, ending while it waits to be opened again
+    if e.reason == "eof" or e.reason == "error" then ended(e.reason == "error") end
 end)
+
+-- A server that keeps answering without sending anything new never ends the file: the position tells.
+local function check_stall(now)
+    if ready and now - opened_t > STEADY and now - moved_t < 1 then lost_t = nil end
+    local p = mp.get_property_number("time-pos")
+    if p ~= moved_p or mode ~= "play" or series_down or not loaded or not is_link(loaded) then moved_p, moved_t = p, now
+    elseif now - moved_t >= STALL then
+        moved_t = now
+        ended(true)
+    end
+end
 
 -- PC version: moving around ---------------------------------------------------------------------------
 
@@ -943,7 +982,10 @@ end, { complex = true })
 local function change_ask()
     if mode == "off" then return end
     saved.ask = (ask_after() + 1) % 4
-    local s = T.auto:format(saved.ask == 0 and T.never or saved.ask == 1 and T.after_one or T.after:format(saved.ask))
+    local x = mode == "menu" and shows[sel] or playing()
+    local one, more = T.after_one, T.after
+    if x and x.live then one, more = T.after_hour, T.after_hours end
+    local s = T.auto:format(saved.ask == 0 and T.never or saved.ask == 1 and one or more:format(saved.ask))
     if saved.ask == 0 then asked_t = nil end     -- an ordinary pause is left
     if mode == "menu" and #shows > 0 then note = s else toast, toast_t, sub_t, vol_t = s, 2, 0, 0 end
     save_state()
@@ -983,11 +1025,12 @@ mp.add_periodic_timer(0.05, function()
         if now - series_down >= HOLD_OFF then turn_off() end
     end
     if asked_t and mode == "pause" and now - math.max(touched, asked_t) >= ASK_OFF then turn_off() end
+    check_stall(now)
     if mode == "play" then
         remember()
         if now - saved_at > 10 then saved_at = now save_state() end
         local x = playing()
-        if x and x.live and ask_after() > 0 and now - touched >= ASK_LIVE then
+        if x and x.live and ask_after() > 0 and now - touched >= ask_after() * HOUR then
             store()
             ask()
         end

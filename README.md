@@ -42,7 +42,7 @@ Series go in the `MiniTV` folder in your home directory, created on first launch
 | ← → | volume; in the menu, choose the episode |
 | M | mute; hold for subtitles, then press again for audio languages. In the menu, hold to choose the language of the interface |
 | H | all the keys, on screen; also works on the TV with a keyboard plugged in |
-| T | how many episodes before "Are you still watching?": 1, 2, 3 or never (the default). Remembered; also works on the TV with a keyboard plugged in |
+| T | how many episodes before "Are you still watching?": 1, 2, 3 or never (the default); on a live channel, how many hours. Remembered; also works on the TV with a keyboard plugged in |
 | A D | back and forward 10 seconds (PC only) |
 | Page Up, Page Down | previous and next episode (PC only) |
 | Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel (PC only) |
@@ -93,11 +93,12 @@ http://server/series/episode2.mkv
 - **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
 - **Choosing the language:** in the menu, hold the volume knob, turn it to the language you want and press.
 - The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
-- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter on a PC). With no answer, the TV turns off after a minute, at the start of that episode. When the question is on, a live channel asks after 3 hours. On the TV, plug in a keyboard to set it once.
+- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter on a PC). With no answer, the TV turns off after a minute, at the start of that episode. A live channel has no episodes, so the same setting counts hours: 1, 2 or 3. On the TV, plug in a keyboard to set it once.
 - When an episode ends the next one starts; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
-- A damaged file is skipped. If a link does not respond, you return to the menu with a message.
+- A damaged file is skipped. If a link does not respond when you open it, you return to the menu with a message.
+- If a channel or an episode from a link drops while you are watching, or stands still for 30 seconds, it is opened again every 3 seconds for 10 minutes; only then do you return to the menu. An episode carries on from 5 seconds earlier; if it stops three times at exactly the same point, the file is taken as finished and the next one starts. If the next episode does not open, it is tried for a minute.
 - A live channel has no progress bar or resume and keeps playing behind the menu; after a pause of more than 20 seconds it jumps back to live.
 - 4:3 series stay in 4:3, with black bars at the sides. If the bars are part of the video itself, they are cropped, so on a screen that is not 16:9 you do not get a black border all around. The first time this takes about 40 seconds of playback, then it is almost immediate. Live channels are never cropped: on a PC, use Z.
 

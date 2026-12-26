@@ -82,7 +82,9 @@ def serve(folder):
             self.end_headers()
             try:
                 # "cut": the server drops after a third of the file
-                self.wfile.write(data[start:len(data) // 3 if "cut" in self.path else None])
+                self.wfile.write(data[start:int(len(data) * server.cut) if "cut" in self.path else None])
+                self.wfile.flush()
+                server.closed.wait(120)
             except OSError:
                 pass
 
@@ -90,6 +92,8 @@ def serve(folder):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    server.cut, server.closed = 1 / 3, threading.Event()
+    server.closed.set()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -475,13 +479,36 @@ with tempfile.TemporaryDirectory() as tmp:
         # A live channel has no episodes to count: it asks after a while.
         Path(tmp, "one").mkdir()
         Path(tmp, "one", "x.m3u").write_text(f"{base}/live.ts\n")
-        (Path(tmp) / "state.json").write_text(json.dumps({"series": {}, "ask": 1}))
-        tv = Tv(tmp, Path(tmp, "one"), MINITV_ASK="4")
-        tv.tap("ENTER", 2)
-        assert not tv.get("pause")
+        (Path(tmp) / "state.json").write_text(json.dumps({"series": {}, "ask": 2}))
+        tv = Tv(tmp, Path(tmp, "one"), MINITV_ASK="3")
+        tv.tap("ENTER", 4)
+        assert not tv.get("pause"), "two hours, not one"
         time.sleep(3)
         assert tv.get("pause"), "asks"
         tv.p.wait(timeout=10)
+        tv.close()
+        # A channel that drops comes back by itself, also if it dropped behind the menu; one that never opened goes back to the menu.
+        (Path(tmp) / "state.json").unlink()
+        tv = Tv(tmp, Path(tmp, "one"))
+        tv.tap("ENTER", 2)
+        for behind in False, True:
+            assert tv.file() == "live.ts" and not tv.get("pause")
+            (web / "live.ts").rename(web / "away.ts")
+            if behind:
+                tv.tap("DOWN")
+            tv.cmd("set_property", "time-pos", 19)
+            time.sleep(8 if not behind else 18)
+            assert tv.get("path") is None
+            (web / "away.ts").rename(web / "live.ts")
+            time.sleep(5)
+        assert tv.file() == "live.ts" and not tv.get("pause"), "back from behind the menu too"
+        tv.close()
+        (web / "live.ts").rename(web / "away.ts")
+        tv = Tv(tmp, Path(tmp, "one"))
+        tv.tap("ENTER", 2)
+        (web / "away.ts").rename(web / "live.ts")
+        time.sleep(5)
+        assert tv.file() != "live.ts", "never opened: it does not insist"
         tv.close()
         # A channel name comes from the list: it must not be able to write outside the state folder.
         inside = Path(tmp, "a", "b")
@@ -493,12 +520,26 @@ with tempfile.TemporaryDirectory() as tmp:
         tv.tap("ENTER", 1)
         tv.close()
         assert (inside / "..%2F..%2FOutside.jpg").exists() and not Path(tmp, "Outside.jpg").exists()
+        # The server keeps answering but the channel stands still: it is opened again.
+        Path(tmp, "stuck").mkdir()
+        Path(tmp, "stuck", "x.m3u").write_text(f"{base}/tv/live.m3u8\n")
+        (Path(tmp) / "state.json").unlink()
+        tv = Tv(tmp, Path(tmp, "stuck"))
+        tv.tap("ENTER", 3)
+        first = tv.get("playlist/0/id")
+        assert tv.get("time-pos") > 0
+        hls.kill()
+        time.sleep(25)
+        assert tv.get("playlist/0/id") == first, "a short stop is left alone"
+        time.sleep(25)
+        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "opened again"
+        tv.close()
     finally:
         hls.kill()
         hls.wait()
         http.shutdown()
 
-    # The network drops mid-episode: the position stays. A long name that is not UTF-8 does not stop the program.
+    # The network drops mid-episode: it carries on from there by itself. A long name that is not UTF-8 does not stop the program.
     clip(web / "cut.mkv", 90)
     http, net = serve(web), Path(tmp, "net")
     base = f"http://127.0.0.1:{http.server_port}"
@@ -509,15 +550,55 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("ENTER", 3)
     assert tv.file() == "cut.mkv"
     tv.cmd("set_property", "speed", 8)
-    time.sleep(7)
-    assert tv.get("path") is None, "back to the menu"
+    for _ in range(100):
+        if tv.get("path") is None:
+            break
+        time.sleep(0.1)
+    assert tv.get("path") is None, "dropped"
+    # It drops again and again right after coming back: the episode is not skipped and the position does not slip back.
+    http.cut = 0.31
+    tv.cmd("set_property", "speed", 1)
+    time.sleep(20)
+    http.cut = 1
+    time.sleep(9)
+    t = tv.get("time-pos")
+    assert tv.file() == "cut.mkv" and not tv.get("pause") and 23 < t < 40, t
     tv.close()
-    m = json.loads(tv.state.read_text())["series"]["Net"]
-    assert m["file"].endswith("cut.mkv") and m["t"] > 10, m
-    # Twice at the same point: the declared duration is wrong, so it moves on.
+    # The server stops sending, then closes just after the player has given up on it.
+    http.cut = 1 / 3
+    http.closed.clear()
+    tv.state.unlink()
     tv = Tv(tmp, net, **pc)
-    tv.tap("ENTER", 9)      # starts 5 seconds earlier
-    tv.tap("ENTER", 4)
+    tv.tap("ENTER", 2)
+    tv.cmd("set_property", "speed", 8)
+    p = None
+    while tv.get("time-pos") != p:
+        p = tv.get("time-pos")
+        time.sleep(0.4)
+    time.sleep(30.4)
+    http.closed.set()
+    http.cut = 1
+    tv.cmd("set_property", "speed", 1)
+    time.sleep(6)
+    assert tv.file() == "cut.mkv" and not tv.get("pause") and tv.get("time-pos") > p - 6, (p, tv.file(), tv.get("time-pos"))
+    tv.tap("ENTER")
+    assert tv.get("pause"), "the keys still work"
+    tv.close()
+    # Three times at the same point: the declared duration is wrong, so it moves on.
+    http.cut = 1 / 3
+    tv.state.unlink()
+    tv = Tv(tmp, net, **pc)
+    tv.tap("ENTER", 2)
+    tv.cmd("set_property", "speed", 8)
+    while tv.get("path"):
+        time.sleep(0.1)
+    tv.cmd("set_property", "speed", 1)
+    time.sleep(9)
+    assert tv.file() != "64432.mkv", "not at the second time"
+    for _ in range(300):
+        if tv.file() == "64432.mkv":
+            break
+        time.sleep(0.1)
     assert tv.file() == "64432.mkv", tv.file()
     tv.close()
     http.shutdown()

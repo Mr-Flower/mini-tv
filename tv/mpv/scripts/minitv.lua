@@ -694,6 +694,7 @@ end
 
 local widths = {}
 local function width(s, px)
+    if s == "" then return 0 end     -- it has no bounds, so it would be measured again at every redraw
     local k = px .. " " .. s
     if not widths[k] then
         ruler.data = ("{\\an7\\pos(0,0)%s}"):format(style(px)) .. escape(s)
@@ -992,7 +993,8 @@ end
 
 local function touch() touched, alone, help, idle_t = mp.get_time(), 0, nil, 0 end
 
--- H stops the episode while the keys are shown; H again or Esc goes back to it, any other key does its own job.
+-- H stops the episode while the keys are shown; H again or Esc goes back to it, any other key does
+-- its own job in a paused episode: Space and Enter carry on.
 local function show_help()
     local was = help
     touch()
@@ -1088,7 +1090,7 @@ if PC then
     bind("DOWN", "down", function() up_down(1) end)
     bind("LEFT", "left", function() left_right(-1) end)
     bind("RIGHT", "right", function() left_right(1) end)
-    for _, k in ipairs { "SPACE", "ENTER" } do
+    for _, k in ipairs { "SPACE", "ENTER", "KP_ENTER" } do
         bind(k, "menu-" .. k, function()
             if sub_t <= 0 and mode == "play" then turn(0) else press() end     -- turn() opens the menu
         end, true)
@@ -1102,6 +1104,7 @@ if PC then
     mp.observe_property("fullscreen", "bool", follow_monitor)
     for _, k in ipairs { "z", "Z" } do bind(k, "picture-" .. k, change_scale, true) end
     bind("ESC", "quit", function()
+        if sub_t > 0 then sub_t = 0 save_state() return end
         -- The monitor is still remembered: only F forgets it
         if mp.get_property_bool("fullscreen") then mp.set_property_bool("fullscreen", false) else quit() end
     end, true)

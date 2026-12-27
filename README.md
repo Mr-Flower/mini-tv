@@ -41,12 +41,12 @@ Series go in the `MiniTV` folder in your home directory, created on first launch
 | ← → | back and forward 10 seconds | choose the episode |
 | ↑ ↓ | volume | choose the series |
 | Page Up, Page Down | previous and next episode | |
-| S | subtitles: ↑ ↓ to choose, S or Enter to close | |
+| S | subtitles: ↑ ↓ to choose; S, Enter or Esc to close | |
 | A | audio language, the same way | |
 | L | | language of the interface, the same way |
 | M | mute | mute |
 | F, F11, double click | full screen on the monitor the window is on: next time it reopens the same way, on the same monitor. Press again to go back to a window | the same |
-| Esc | leave full screen, then quit; next time it still reopens in full screen | the same |
+| Esc | close an open panel, leave full screen, then quit; next time it still reopens in full screen | the same |
 | H | all the keys, on screen | the same |
 | Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel | |
 | T | how many episodes before "Are you still watching?": 1, 2, 3 or never (the default); on a live channel, how many hours. Remembered | the same |
@@ -208,4 +208,4 @@ Copyright 2026 Mr-Flower. You can use, change and share Mini TV, but not for com
 
 ## Credits
 
-The font is BPreplay Bold by George Triantafyllakos, the same one [MinUI](https://github.com/shauninman/MinUI) uses, under the SIL Open Font License (`tv/mpv/OFL.txt`). No videos are included.
+The font is BPreplay Bold by George Triantafyllakos, the same one [MinUI](https://github.com/shauninman/MinUI) uses, under the SIL Open Font License (`tv/mpv/OFL.txt`). It has no arrows and few letters of Central European languages and Turkish: those come from the fonts of the system, so at least one, such as Noto Sans or DejaVu, must be installed. No videos are included.

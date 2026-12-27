@@ -378,7 +378,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.tap("LEFT")
     assert 10 <= tv.get("time-pos") < 14
     # Space and Enter both stop, open the menu and go back to the episode; up and down are the volume.
-    for key in "SPACE", "ENTER":
+    for key in "SPACE", "ENTER", "KP_ENTER":
         tv.tap(key)
         assert tv.get("pause")
         tv.tap("RIGHT")
@@ -401,6 +401,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.get("current-tracks/sub/lang") == "ita" and tv.get("volume") == v
     tv.tap("ENTER")
     assert not tv.get("pause"), "Enter closes the panel, not the episode"
+    tv.tap("s")
+    tv.tap("ESC")
+    assert tv.p.poll() is None and not tv.get("pause"), "Esc closes the panel first"
     for key in "s", "s", "a", "l":
         tv.tap(key)
     tv.tap("DOWN")

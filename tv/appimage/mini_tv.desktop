@@ -10,4 +10,4 @@ Exec=minitv
 Icon=minitv
 Terminal=false
 Categories=AudioVideo;Video;Player;
-StartupWMClass=minitv
+StartupWMClass=mini_tv

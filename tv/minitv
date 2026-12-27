@@ -4,7 +4,7 @@
 # Keys on the TV: up/down scroll, Enter plays or pauses (held: turns off),
 #       left/right volume (in the menu: episode), M mutes (held: subtitles, pressed again: audio;
 #       held in the menu: language), T episodes (hours on a live channel) before "Are you still watching?", H shows the keys, Esc quits.
-# With MINITV_PC=1 (AppImage) the keys are those of a video player: Space pauses, Enter opens the menu,
+# With MINITV_PC=1 (AppImage) the keys are those of a video player: Space and Enter stop and open the menu,
 #       left/right 10 seconds, up/down volume, S subtitles, A audio, L language in the menu. H shows them all.
 here=$(dirname "$(readlink -f "$0")")
 case "$1" in

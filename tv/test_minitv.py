@@ -377,11 +377,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 20 <= t < 24, t
     tv.tap("LEFT")
     assert 10 <= tv.get("time-pos") < 14
-    # Space pauses, Enter opens the menu and goes back to the episode, up and down are the volume.
-    tv.tap("SPACE")
-    assert tv.get("pause")
-    tv.tap("SPACE")
-    assert not tv.get("pause")
+    # Space and Enter both stop, open the menu and go back to the episode; up and down are the volume.
+    for key in "SPACE", "ENTER":
+        tv.tap(key)
+        assert tv.get("pause")
+        tv.tap("RIGHT")
+        assert tv.file() == "Series - S01E02.mkv", key + " opens the menu"
+        tv.tap("LEFT")
+        tv.tap(key)
+        assert not tv.get("pause") and tv.file() == "Series - S01E01.mkv"
     v = tv.get("volume")
     tv.tap("UP")
     assert tv.get("volume") == v + 5 and not tv.get("pause")
@@ -494,16 +498,15 @@ with tempfile.TemporaryDirectory() as tmp:
         assert tv.file() == "live.m3u8" and tv.get("time-pos") > 2 and not tv.get("pause"), "a live stream starts from now"
         tv.tap("RIGHT")
         tv.tap("ENTER", 0.6)
-        assert not tv.get("pause"), "a live stream keeps going behind the menu"
+        assert tv.get("pause"), "on a PC the menu stops a live stream too"
         tv.tap("ENTER", 2)
         assert not tv.get("pause")
         tv.tap("SPACE")
-        assert tv.get("pause")
         first = tv.get("playlist/0/id")
         time.sleep(20.5)
-        tv.tap("ENTER", 0.6)
-        tv.tap("ENTER", 3)
-        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "after a long pause it jumps back to now, from the menu too"
+        assert tv.get("pause") and tv.get("playlist/0/id") == first, "the menu waits, it does not resume by itself"
+        tv.tap("SPACE", 3)
+        assert tv.get("playlist/0/id") != first and not tv.get("pause"), "after a long pause it jumps back to now"
         tv.tap("ENTER", 0.6)
         tv.tap("DOWN", 0.6)
         assert tv.get("path") is None

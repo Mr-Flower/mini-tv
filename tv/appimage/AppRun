@@ -7,4 +7,5 @@ if ! command -v mpv >/dev/null; then
     exit 1
 fi
 export MINITV_PC=1
-exec "$here/minitv" "$@" --wayland-app-id=minitv
+# The desktop takes the icon from the .desktop file with this name: Gear Lever installs it as mini_tv.desktop
+exec "$here/minitv" "$@" --wayland-app-id=mini_tv

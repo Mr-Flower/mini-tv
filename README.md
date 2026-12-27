@@ -37,8 +37,7 @@ Series go in the `MiniTV` folder in your home directory, created on first launch
 
 | Key | During an episode | In the menu |
 |---|---|---|
-| Space | pause, resume | play |
-| Enter | open the menu | play; on the series you were watching, go back to the episode |
+| Space, Enter | stop and open the menu | play; on the series you were watching, go back to the episode |
 | ← → | back and forward 10 seconds | choose the episode |
 | ↑ ↓ | volume | choose the series |
 | Page Up, Page Down | previous and next episode | |
@@ -100,14 +99,14 @@ http://server/series/episode2.mkv
 - **Volume knob:** turn to adjust, press to mute, hold to choose the subtitles. If the episode has several languages, press again to choose the audio.
 - **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
 - **Choosing the language:** in the menu, hold the volume knob, turn it to the language you want and press.
-- The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
+- The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes; on a PC the menu waits for you.
 - If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter or Space on a PC). With no answer, the TV turns off after a minute, at the start of that episode. A live channel has no episodes, so the same setting counts hours: 1, 2 or 3. On the TV, plug in a keyboard to set it once.
 - When an episode ends the next one starts; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
 - A damaged file is skipped. If a link does not respond when you open it, you return to the menu with a message.
 - If a channel or an episode from a link drops while you are watching, or stands still for 30 seconds, it is opened again every 3 seconds for 10 minutes; only then do you return to the menu. An episode carries on from 5 seconds earlier; if it stops three times at exactly the same point, the file is taken as finished and the next one starts. If the next episode does not open, it is tried for a minute.
-- A live channel has no progress bar or resume and keeps playing behind the menu; after a pause of more than 20 seconds it jumps back to live.
+- A live channel has no progress bar or resume and keeps playing behind the menu (on a PC it stops); after a pause of more than 20 seconds it jumps back to live.
 - 4:3 series stay in 4:3, with black bars at the sides. If the bars are part of the video itself, they are cropped, so on a screen that is not 16:9 you do not get a black border all around. The first time this takes about 40 seconds of playback, then it is almost immediate. Live channels are never cropped: on a PC, use Z.
 
 To try it without any hardware, open `preview/index.html` in a browser.
@@ -209,4 +208,4 @@ Copyright 2026 Mr-Flower. You can use, change and share Mini TV, but not for com
 
 ## Credits
 
-The font is M PLUS Rounded 1c, under the SIL Open Font License (`tv/mpv/OFL.txt`). No videos are included.
+The font is BPreplay Bold by George Triantafyllakos, the same one [MinUI](https://github.com/shauninman/MinUI) uses, under the SIL Open Font License (`tv/mpv/OFL.txt`). No videos are included.

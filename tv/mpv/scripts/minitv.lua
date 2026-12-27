@@ -727,7 +727,7 @@ local function resize()
     local shape = d and d.h and d.h > 0 and d.w / d.h or W / H
     local w, h = math.max(W, H * shape), math.max(H, W / shape)
     -- With the desktop at 200%, twice the pixels are the same size to the eye
-    local limit = MAX_ZOOM * math.max(1, mp.get_property_number("display-hidpi-scale", 1))
+    local limit = MAX_ZOOM * math.max(1, mp.get_property_number("display-hidpi-scale") or 1)
     local more = d and d.h and math.max(1, math.min(1.5, d.h / h / limit)) or 1     -- never below two thirds: a 4K TV is far away
     EX, EY = w * (more - 1) / 2, h * (more - 1) / 2
     w, h = w * more, h * more

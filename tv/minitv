@@ -1,11 +1,11 @@
 #!/bin/sh
 # Usage: minitv [SERIES_FOLDER] [mpv options]
 # Without a folder it uses MiniTV in the home directory, created on first launch.
-# Keys: up/down scroll, Enter plays or pauses (held: turns off),
+# Keys on the TV: up/down scroll, Enter plays or pauses (held: turns off),
 #       left/right volume (in the menu: episode), M mutes (held: subtitles, pressed again: audio;
 #       held in the menu: language), T episodes (hours on a live channel) before "Are you still watching?", H shows the keys, Esc quits.
-# With MINITV_PC=1 (AppImage): A/D back and forward 10 seconds, Page Up/Down previous and
-#       next episode, F or double click full screen, Z how the picture fits the screen.
+# With MINITV_PC=1 (AppImage) the keys are those of a video player: Space pauses, Enter opens the menu,
+#       left/right 10 seconds, up/down volume, S subtitles, A audio, L language in the menu. H shows them all.
 here=$(dirname "$(readlink -f "$0")")
 case "$1" in
     ""|-*) dir=$HOME/MiniTV; mkdir -p "$dir" || exit 1 ;;

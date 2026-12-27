@@ -6,7 +6,7 @@ local utils = require "mp.utils"
 local assdraw = require "mp.assdraw"
 
 local ROOT = os.getenv("MINITV_DIR") or ""
-local PC = os.getenv("MINITV_PC")       -- PC version: back and forward, full screen
+local PC = os.getenv("MINITV_PC")       -- PC version: its own keys, full screen
 local STATE = os.getenv("MINITV_STATE") or "state.json"
 local PHOTOS = STATE:match("^(.*/)") or ""     -- the last frame of link series and channels is kept next to the state
 
@@ -29,10 +29,10 @@ local RETRY, RETRY_FOR = 3, 600         -- a link that drops is opened again eve
 local STALL, STEADY = 30, 60            -- stuck this long, a link counts as dropped; playing this long, it is fine again
 local BACK, LONG_PAUSE = 5, 60          -- seconds repeated when resuming, after a pause at least this long
 
-local shows = {}                        -- { name =, dir =, eps = { relative paths or links }, titles = { [link] = title }, live = }
+local shows = {}                        -- { id =, name =, dir =, eps = { relative paths or links }, titles = { [link] = title }, live =, film = }
 local saved = { series = {} }            -- position, duration, subtitles and audio of each series
 local mode = "menu"                     -- menu, play, pause, off
-local at, sel = nil, 1                  -- series being played (name) and selected menu row
+local at, sel = nil, 1                  -- series being played (id) and selected menu row
 local pick                              -- episode chosen in the menu but not confirmed yet
 local from_play = false                 -- the menu was opened during an episode
 local loaded, ready = nil, false        -- loaded file, and whether its position can be trusted
@@ -67,6 +67,21 @@ local function last(s, pattern)
     end
 end
 
+local function plain(name)
+    name = name:gsub("%b[]", " ")
+    if not name:find(" ") then name = name:gsub("[._]", " ") end
+    return name
+end
+
+-- Cuts a title where the details of the video file begin.
+local function trim(title)
+    for _, junk in ipairs { "%(?%d%d%d%d?p", "[Bb][Ll][Uu]%-?[Rr]ay", "%f[%a]WEB", "%f[%a][xXhH]%.?26[45]", "%f[%a]BD[Rr]ip", "%f[%a]DVD" } do
+        local i = title:find(junk)
+        if i then title = title:sub(1, i - 1) end
+    end
+    return (title:gsub("^[%s%-_:./]+", ""):gsub("[%s%-_:.]+$", ""))
+end
+
 -- Gets the label ("S01E05") and, if there is one, the title from a file path.
 local function describe(path, is_title)
     local folder, name = "", path
@@ -74,8 +89,7 @@ local function describe(path, is_title)
         folder, name = path:match("^(.-)([^/]+)$")
         name = name:gsub("%.%w+$", "")
     end
-    name = name:gsub("%b[]", " ")
-    if not name:find(" ") then name = name:gsub("[._]", " ") end
+    name = plain(name)
     local _, stop, s, e = last(name, "[Ss](%d+)%s*[Ee](%d+)")
     if not stop then _, stop, s, e = last(" " .. name .. " ", "%D(%d%d?)x(%d%d%d?)%D") if stop then stop = stop - 2 end end
     if not stop then
@@ -87,12 +101,7 @@ local function describe(path, is_title)
         for _, p in ipairs { "[Ss]eason", "[Ss]tagione", "[Ss]aison", "[Tt]emporada", "[Ss]taffel" } do s = s or folder:match(p .. "%s*(%d+)") end
     end
     if not stop then return name end
-    local title = name:sub(stop + 1)
-    for _, junk in ipairs { "%(?%d%d%d%d?p", "[Bb][Ll][Uu]%-?[Rr]ay", "%f[%a]WEB", "%f[%a][xXhH]%.?26[45]", "%f[%a]BD[Rr]ip", "%f[%a]DVD" } do
-        local i = title:find(junk)
-        if i then title = title:sub(1, i - 1) end
-    end
-    title = title:gsub("^[%s%-_:./]+", ""):gsub("[%s%-_:.]+$", "")
+    local title = trim(name:sub(stop + 1))
     local function num(d) return math.min(tonumber(d), 99999) end     -- huge numbers would stop Lua 5.2
     local label = s and ("S%02dE%02d"):format(num(s), num(e)) or T.episode:format(num(e))
     return label, title ~= "" and title or nil
@@ -104,6 +113,7 @@ local function is_link(s) return s:find("^%a[%w+.-]*://") ~= nil end
 local function episode(x, i)
     local e = x.eps[i]
     if x.live then return T.live end
+    if x.film then return x.name end
     if not is_link(e) then return describe(e) end
     if x.titles[e] then
         local label, title = describe(x.titles[e], true)
@@ -184,14 +194,14 @@ local function read_list(path, eps, live)
     f:close()
 end
 
-local function index_of(name)
-    for i, x in ipairs(shows) do if x.name == name then return i end end
+local function index_of(id)
+    for i, x in ipairs(shows) do if x.id == id then return i end end
 end
 
 local names = {}    -- names already used in the menu
 
 -- Adds to the menu a series (videos and links to episodes) and the channels found in the same folder.
-local function add(name, dir, eps, lists)
+local function add(name, dir, eps, lists, film)
     table.sort(eps, natural)
     table.sort(lists, natural)
     local links, live, titles = {}, {}, {}
@@ -204,20 +214,27 @@ local function add(name, dir, eps, lists)
         local n, base = 1, x.name
         while names[x.name] do n = n + 1 x.name = base .. " " .. n end
         names[x.name] = true
+        x.id = x.film and x.eps[1] or x.name     -- what the state is saved under: the name of a film can change when others arrive
         shows[#shows + 1] = x
     end
-    if #eps > 0 then put { name = name, dir = dir, eps = eps, titles = titles } end
+    if #eps > 0 then put { name = name, dir = dir, eps = eps, titles = titles, film = film } end
     for _, c in ipairs(live) do
         put { name = #live == 1 and #eps == 0 and name or c.title or name, dir = dir, eps = { c.url }, live = true }
     end
 end
 
 local function scan()
-    local chosen = shows[sel] and shows[sel].name
+    local chosen = shows[sel] and shows[sel].id
     shows, names = {}, {}
-    -- Right in the chosen folder: videos make up a single series, each .m3u is an entry of its own.
-    local loose, lists = {}, {}
-    collect(ROOT, "", loose, lists, 0)
+    -- Right in the chosen folder: videos numbered like S01E05 make up a single series, any other is a film,
+    -- each .m3u is an entry of its own.
+    local videos, films, loose, lists = {}, {}, {}, {}
+    collect(ROOT, "", videos, lists, 0)
+    table.sort(videos, natural)
+    for _, f in ipairs(videos) do
+        local to = describe(f):find("^S%d+E%d+$") and loose or films
+        to[#to + 1] = f
+    end
     if #loose > 0 then add(ROOT:match("([^/]+)$") or ROOT, ROOT, loose, {}) end
     for _, f in ipairs(lists) do add(f:gsub("%.%w+$", ""), ROOT, {}, { f }) end
     for _, d in ipairs(utils.readdir(ROOT, "dirs") or {}) do
@@ -227,14 +244,19 @@ local function scan()
             add(d, ROOT .. "/" .. d, eps, more)
         end
     end
+    for _, f in ipairs(films) do     -- last, so that they never take the name of a series
+        local name = f:gsub("%.%w+$", "")
+        local title = trim(plain(name))
+        add(title ~= "" and title or name, ROOT, { f }, {}, true)
+    end
     table.sort(shows, function(a, b) return natural(a.name, b.name) end)
     if not index_of(chosen) then pick = nil end
     sel = index_of(chosen) or math.max(1, math.min(sel, #shows))
 end
 
 local function memory(x)
-    local m = saved.series[x.name]
-    if not m then m = { t = 0 } saved.series[x.name] = m end
+    local m = saved.series[x.id]
+    if not m then m = { t = 0 } saved.series[x.id] = m end
     return m
 end
 
@@ -413,9 +435,9 @@ local function open_menu()
 end
 
 local function play(x)
-    if at ~= x.name or lost_t and mp.get_time() - lost_t > RETRY_FOR then lost_t, next_t = nil, nil end
-    local away = at ~= x.name or paused_t and mp.get_time() - paused_t > LONG_PAUSE
-    at, saved.last, mode, note, pick = x.name, x.name, "play", nil, nil
+    if at ~= x.id or lost_t and mp.get_time() - lost_t > RETRY_FOR then lost_t, next_t = nil, nil end
+    local away = at ~= x.id or paused_t and mp.get_time() - paused_t > LONG_PAUSE
+    at, saved.last, mode, note, pick = x.id, x.id, "play", nil, nil
     preview:kill()
     if x.live and paused_t and mp.get_time() - paused_t > 20 then loaded = nil end     -- jumps back to now
     paused_t, asked_t = nil, nil
@@ -481,7 +503,7 @@ local function advance(broken)
     if broken or i == #x.eps then
         open_menu()
         from_play = false
-        note = broken and T.skipped:format(label) or T.finished
+        note = broken and T.skipped:format(label) or x.film and T.film_finished or T.finished
     else
         play(x)
         lost_t, next_t = nil, mp.get_time()     -- the network may have dropped while the end was playing from the cache
@@ -568,7 +590,7 @@ local function skip(d)
     loaded, seek_t = nil, 0
     play(x)
     local label, title = episode(x, math.max(1, i))
-    toast, toast_t = label .. ", " .. (title or x.name), 4
+    toast, toast_t = x.film and x.name or label .. ", " .. (title or x.name), 4
 end
 
 -- Subtitles, audio and language -----------------------------------------------------------------------
@@ -729,8 +751,11 @@ local function draw_menu(out)
     local i, t = shown(x)
     local m, label, title = memory(x), episode(x, i)
     local info = T.start:format(label) .. (pick and title and ", " .. title or "")
-    if x.live then info = T.live end
-    if t > 5 and m.dur then info = T.resume:format(label, math.max(1, math.ceil((m.dur - t) / 60))) end
+    if x.live then info = T.live elseif x.film then info = T.start_film end
+    if t > 5 and m.dur then
+        local min = math.max(1, math.ceil((m.dur - t) / 60))
+        info = x.film and T.resume_film:format(min) or T.resume:format(label, min)
+    end
     local left = math.ceil(MENU_BACK - idle_t)
     draw_list(out, shows, sel, note or info, not x.live and (m.dur and t / m.dur or 0) or nil,
         from_play and playing() and left <= MENU_WARN and T.back_in:format(left)
@@ -748,6 +773,7 @@ local function draw_pause(out)
         out[#out + 1] = text(label, 748, 418, 30, false, TEXT, 6)
         return
     end
+    if x.film then label = "" end      -- the name is already on the left
     panel(out, 24, 318, 752, 138)
     local name, px = fit(title or x.name, 30, 24, 660 - width(label, 30, false), true)
     out[#out + 1] = text(name, 52, 354, px, true)
@@ -755,6 +781,10 @@ local function draw_pause(out)
     track(out, 52, 384, 696, 12, dur > 0 and t / dur or 0)
     out[#out + 1] = text(clock(t), 52, 420, 23, false)
     out[#out + 1] = text("-" .. clock(dur - t), 748, 420, 23, false, TEXT, 6)
+    if PC and mode == "pause" then
+        local hint, size = fit(T.hint_pause, 19, 15, 530, false)
+        out[#out + 1] = text(hint, 400, 421, size, false, SOFT, 5)
+    end
 end
 
 local function draw_subs(out)
@@ -764,7 +794,7 @@ local function draw_subs(out)
     local title, px = fit(kind == "sub" and T.subtitles or T[kind], 27, 20, 332, true)
     out[#out + 1] = text(title, 52, 62, px, true)
     if kind == "sub" and #tracks("audio") > 1 then
-        local hint, size = fit(T.press_audio, 21, 16, 320 - width(title, px, true), false)
+        local hint, size = fit(PC and "A: " .. T.audio or T.press_audio, 21, 16, 320 - width(title, px, true), false)
         out[#out + 1] = text(hint, 384, 62, size, false, SOFT, 6)
     end
     for r = 1, rows do
@@ -786,15 +816,28 @@ local function draw_full(out, title, lines)
     end
 end
 
--- On the TV only the first ones work.
 local function draw_help(out)
     out[#out + 1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, INK, 1)
     out[#out + 1] = text(T.keys, 56, 42, 30, true)
-    for i, k in ipairs { "↑ ↓", T.key_enter, "← →", "M", "T", "Esc", PC and "A  D", T.key_page, "Z", "F" } do
-        local y = 56 + i * 36
-        local s, px = fit(T.help[i], 23, 17, 560, false)
-        out[#out + 1] = text(k, 56, y, 23, true)
-        out[#out + 1] = text(s, 200, y, px, false)
+    local function cell(s, x, y, px, max, bold)
+        s, px = fit(s, px, 15, max, bold)
+        out[#out + 1] = text(s, x, y, px, bold)
+    end
+    if PC then
+        -- Up to two texts: during the episode, in the menu. A single one can be as wide as both.
+        cell(T.help_play, 190, 44, 21, 320, true)
+        cell(T.help_menu, 530, 44, 21, 240, true)
+        for i, k in ipairs { T.key_space, T.key_enter, "← →", "↑ ↓", T.key_page, "S  A", "L", "M", "F", "Esc", "Z", "T" } do
+            local y, row = 50 + i * 30, T.help_pc[i]
+            cell(k, 56, y, 21, 124, true)
+            cell(row[1], 190, y, 21, row[2] and 320 or 580, false)
+            if row[2] then cell(row[2], 530, y, 21, 240, false) end
+        end
+    else
+        for i, k in ipairs { "↑ ↓", T.key_enter, "← →", "M", "T", "Esc" } do
+            cell(k, 56, 56 + i * 36, 23, 134, true)
+            cell(T.help[i], 200, 56 + i * 36, 23, 560, false)
+        end
     end
     out[#out + 1] = text(T.help_close, 56, 450, 21, false, SOFT)
 end
@@ -947,36 +990,61 @@ local function bind(k, name, fn, once)
         fn()
     end, { repeatable = not once })
 end
-bind("UP", "series-up", function() turn(-1) end)
-bind("DOWN", "series-down", function() turn(1) end)
-bind("LEFT", "volume-down", function() volume(-1) end)
-bind("RIGHT", "volume-up", function() volume(1) end)
 
-mp.add_forced_key_binding("ENTER", "series-press", function(e)
-    touch()
-    if mode == "off" then return end
-    if e.event == "press" then press()
-    elseif e.event == "down" then series_down, was_paused = mp.get_time(), mp.get_property_bool("pause")
-    elseif e.event == "up" and series_down then
-        local held = mp.get_time() - series_down
-        series_down = nil
-        if held <= HOLD then press() else
-            idle_t = 0
-            mp.set_property_bool("pause", was_paused)
-            draw()
+-- The TV: the keys stand for the two knobs.
+local function bind_knobs()
+    bind("UP", "series-up", function() turn(-1) end)
+    bind("DOWN", "series-down", function() turn(1) end)
+    bind("LEFT", "volume-down", function() volume(-1) end)
+    bind("RIGHT", "volume-up", function() volume(1) end)
+
+    mp.add_forced_key_binding("ENTER", "series-press", function(e)
+        touch()
+        if mode == "off" then return end
+        if e.event == "press" then press()
+        elseif e.event == "down" then series_down, was_paused = mp.get_time(), mp.get_property_bool("pause")
+        elseif e.event == "up" and series_down then
+            local held = mp.get_time() - series_down
+            series_down = nil
+            if held <= HOLD then press() else
+                idle_t = 0
+                mp.set_property_bool("pause", was_paused)
+                draw()
+            end
         end
-    end
-end, { complex = true })
+    end, { complex = true })
 
-mp.add_forced_key_binding("m", "volume-press", function(e)
-    touch()
-    if e.event == "press" then volume(0)
-    elseif e.event == "down" then vol_down, vol_long = mp.get_time(), false
-    elseif e.event == "up" and vol_down then
-        vol_down = nil
-        if not vol_long then volume(0) end
-    end
-end, { complex = true })
+    mp.add_forced_key_binding("m", "volume-press", function(e)
+        touch()
+        if e.event == "press" then volume(0)
+        elseif e.event == "down" then vol_down, vol_long = mp.get_time(), false
+        elseif e.event == "up" and vol_down then
+            vol_down = nil
+            if not vol_long then volume(0) end
+        end
+    end, { complex = true })
+    bind("ESC", "quit", quit, true)
+end
+
+-- The PC: the keys of the usual video players.
+local function up_down(d)
+    if sub_t <= 0 and mode == "menu" then turn(d)
+    else volume(sub_t > 0 and d or -d) end      -- with a panel open, volume() scrolls it
+end
+
+local function left_right(d)
+    sub_t = 0
+    local x = shows[sel]
+    if mode ~= "menu" then seek(d * 10)
+    elseif x and not x.live then choose(x, d) end
+end
+
+local function toggle_tracks(what)
+    if sub_t > 0 and kind == what then sub_t = 0 save_state() return end
+    if mode == "off" or asked_t or (mode == "menu") ~= (what == "language") then return end
+    if what == "audio" and #tracks(what) < 2 then toast, toast_t, sub_t, vol_t = T.no_audio, 2, 0, 0
+    else open_tracks(what) end
+end
 
 -- Not on the knobs: on the TV it is set once, with a keyboard plugged in.
 local function change_ask()
@@ -993,8 +1061,18 @@ end
 for _, k in ipairs { "t", "T" } do bind(k, "ask-" .. k, change_ask, true) end
 
 if PC then
-    for _, k in ipairs { "a", "A" } do bind(k, "back-" .. k, function() seek(-10) end) end
-    for _, k in ipairs { "d", "D" } do bind(k, "forward-" .. k, function() seek(10) end) end
+    bind("UP", "up", function() up_down(-1) end)
+    bind("DOWN", "down", function() up_down(1) end)
+    bind("LEFT", "left", function() left_right(-1) end)
+    bind("RIGHT", "right", function() left_right(1) end)
+    bind("SPACE", "pause", function() sub_t = 0 press() end, true)
+    bind("ENTER", "menu", function()
+        if sub_t > 0 or mode == "menu" or asked_t then press() else turn(0) end     -- turn() opens the menu
+    end, true)
+    for _, k in ipairs { "m", "M" } do bind(k, "mute-" .. k, function() sub_t = 0 volume(0) end, true) end
+    for k, what in pairs { s = "sub", a = "audio", l = "language" } do
+        for _, c in ipairs { k, k:upper() } do bind(c, what .. "-" .. c, function() toggle_tracks(what) end, true) end
+    end
     for _, k in ipairs { "f", "F", "F11", "MBTN_LEFT_DBL" } do bind(k, "full-screen-" .. k, full_screen, true) end
     mp.observe_property("display-names", "native", follow_monitor)
     mp.observe_property("fullscreen", "bool", follow_monitor)
@@ -1006,7 +1084,7 @@ if PC then
     bind("PGUP", "episode-previous", function() skip(-1) end, true)
     bind("PGDWN", "episode-next", function() skip(1) end, true)
 else
-    bind("ESC", "quit", quit, true)
+    bind_knobs()
 end
 
 local before, saved_at, scanned_at = mp.get_time(), 0, 0
@@ -1064,6 +1142,15 @@ for _, l in ipairs(LANGUAGES) do if l.code == saved.language then T = l end end
 mp.set_property_number("volume", saved.volume or 50)
 resize()
 scan()
+-- Up to version 0.4.0 the videos in the main folder were a single series, even the films
+local root = ROOT:match("([^/]+)$") or ROOT
+local old = saved.series[root]
+for _, x in ipairs(shows) do
+    if x.film and type(old) == "table" and old.file == x.id and not saved.series[x.id] then
+        saved.series[x.id], saved.series[root] = old, nil
+        if saved.last == root then saved.last = x.id end
+    end
+end
 sel = index_of(saved.last) or 1
 if #shows > 0 then preview:resume() end
 draw()

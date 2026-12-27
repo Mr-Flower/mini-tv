@@ -321,6 +321,41 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tv.file() == "1x01.mkv", "a new series shows up by itself"
     tv.close()
 
+    # Films right in the main folder: one entry each, that ends in the menu. Numbered episodes still make a series.
+    films = Path(tmp, "films")
+    clip(films / "Alpha 2 (1976) 1080p.mkv")
+    (films / "Alien").mkdir()
+    for name in "Beta.2002.720p.WEB.mkv", "Zeta - S01E01.mkv", "Zeta - S01E02.mkv", "Alien.mkv", "Alien/01.mkv", "Alien/02.mkv":
+        shutil.copy(films / "Alpha 2 (1976) 1080p.mkv", films / name)
+    # Version 0.4.0 kept all of them in a series named after the main folder.
+    tv.state.write_text(json.dumps({"series": {"films": {"t": 12, "dur": 30, "file": "Beta.2002.720p.WEB.mkv"}, "Alien": {"t": 14, "dur": 30, "file": "02.mkv"}}, "last": "films"}))
+    tv = Tv(tmp, films)
+    assert tv.file() == "Beta.2002.720p.WEB.mkv" and tv.get("time-pos") > 11.5, "the old position is kept"
+    tv.tap("ENTER")
+    tv.cmd("set_property", "time-pos", 16)
+    time.sleep(0.5)
+    shutil.copy(films / "Alien.mkv", films / "Beta 2002 1080p.mkv")
+    tv.tap("DOWN", 1)
+    assert tv.file() == "Beta.2002.720p.WEB.mkv" and tv.get("time-pos") >= 16, "a film with the same name does not take its place"
+    tv.tap("DOWN", 1)
+    assert tv.file() == "Zeta - S01E01.mkv", tv.file()
+    tv.tap("UP", 1)
+    assert tv.file() == "Beta.2002.720p.WEB.mkv" and tv.get("time-pos") >= 16, "a film remembers its position"
+    tv.tap("ENTER")
+    tv.cmd("set_property", "time-pos", 29)
+    time.sleep(2.5)
+    assert tv.file() == "Beta.2002.720p.WEB.mkv" and tv.get("pause"), "after a film, the menu"
+    for want in "Beta 2002 1080p.mkv", "Alpha 2 (1976) 1080p.mkv", "Alien.mkv":
+        tv.tap("UP", 1)
+        assert tv.file() == want, tv.file()
+    tv.tap("ENTER", 1)
+    tv.tap("UP")
+    tv.tap("UP", 1)
+    assert tv.file() == "02.mkv" and tv.get("time-pos") > 13.5, "a film does not touch the series with the same name"
+    tv.close()
+    s = json.loads(tv.state.read_text())
+    assert s["series"]["Alien"]["file"] == "02.mkv" and s["last"] == "Alien.mkv" and "Beta.2002.720p.WEB.mkv" in s["series"], s
+
     # PC version: MiniTV folder in the home directory, back and forward.
     (Path(tmp) / "state.json").unlink()
     pc = {"MINITV_PC": "1", "HOME": tmp}
@@ -332,15 +367,52 @@ with tempfile.TemporaryDirectory() as tmp:
         clip(Path(tmp, "MiniTV", "Series", f"Series - S01E0{n}.mkv"))
     tv = Tv(tmp, **pc)
     assert tv.file() == "Series - S01E01.mkv" and tv.get("pause"), "new series are seen after a restart"
-    tv.tap("d")
-    assert tv.get("time-pos") < 1, "no seeking in the menu"
-    tv.tap("ENTER")
-    tv.tap("d")
-    tv.tap("d")
+    tv.tap("RIGHT", 1)
+    assert tv.file() == "Series - S01E02.mkv" and tv.get("pause"), "in the menu the arrows choose the episode"
+    tv.tap("LEFT", 1)
+    tv.tap("SPACE")
+    tv.tap("RIGHT")
+    tv.tap("RIGHT")
     t = tv.get("time-pos")
     assert 20 <= t < 24, t
-    tv.tap("a")
+    tv.tap("LEFT")
     assert 10 <= tv.get("time-pos") < 14
+    # Space pauses, Enter opens the menu and goes back to the episode, up and down are the volume.
+    tv.tap("SPACE")
+    assert tv.get("pause")
+    tv.tap("SPACE")
+    assert not tv.get("pause")
+    v = tv.get("volume")
+    tv.tap("UP")
+    assert tv.get("volume") == v + 5 and not tv.get("pause")
+    tv.tap("DOWN")
+    assert tv.get("volume") == v
+    tv.tap("ENTER", 1)
+    assert tv.get("pause")
+    tv.tap("ENTER")
+    assert not tv.get("pause") and tv.file() == "Series - S01E01.mkv"
+    # S opens the subtitles: up and down scroll, Enter or S closes. A with one track only says so. L is for the menu.
+    tv.tap("s")
+    tv.tap("DOWN")
+    assert tv.get("current-tracks/sub/lang") == "ita" and tv.get("volume") == v
+    tv.tap("ENTER")
+    assert not tv.get("pause"), "Enter closes the panel, not the episode"
+    for key in "s", "s", "a", "l":
+        tv.tap(key)
+    tv.tap("DOWN")
+    assert tv.get("volume") == v - 5 and tv.get("current-tracks/sub/lang") == "ita", "no panel left open"
+    tv.tap("s")
+    tv.tap("m")
+    assert tv.get("mute"), "M always mutes"
+    tv.tap("m")
+    tv.tap("ENTER")
+    tv.tap("l")
+    tv.tap("DOWN")
+    assert json.loads(tv.state.read_text())["language"] == "it"
+    tv.tap("UP")
+    tv.tap("l")
+    tv.tap("ENTER")
+    assert not tv.get("pause")
     tv.tap("PGDWN", 1)
     assert tv.file() == "Series - S01E02.mkv" and tv.get("time-pos") < 3 and not tv.get("pause")
     tv.tap("PGUP", 1)
@@ -420,20 +492,19 @@ with tempfile.TemporaryDirectory() as tmp:
         assert tv.get("path") is None, "links do not open by themselves in the menu"
         tv.tap("ENTER", 3)
         assert tv.file() == "live.m3u8" and tv.get("time-pos") > 2 and not tv.get("pause"), "a live stream starts from now"
-        tv.tap("d")
-        tv.tap("DOWN", 0.6)
+        tv.tap("RIGHT")
+        tv.tap("ENTER", 0.6)
         assert not tv.get("pause"), "a live stream keeps going behind the menu"
-        tv.hold("ENTER", 0.9)
-        assert not tv.get("pause"), "even after turning off was cancelled"
         tv.tap("ENTER", 2)
         assert not tv.get("pause")
-        tv.tap("ENTER")
+        tv.tap("SPACE")
+        assert tv.get("pause")
         first = tv.get("playlist/0/id")
         time.sleep(20.5)
-        tv.tap("DOWN", 0.6)
+        tv.tap("ENTER", 0.6)
         tv.tap("ENTER", 3)
         assert tv.get("playlist/0/id") != first and not tv.get("pause"), "after a long pause it jumps back to now, from the menu too"
-        tv.tap("DOWN", 0.6)
+        tv.tap("ENTER", 0.6)
         tv.tap("DOWN", 0.6)
         assert tv.get("path") is None
         tv.tap("UP", 1)
@@ -465,7 +536,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert tv.file() == "Series.jpg"
         tv.tap("ENTER", 1.5)
         assert tv.file() == "64432.mkv" and 6 <= tv.get("time-pos") < 11, "resumes from the same episode, 5 seconds earlier"
-        tv.tap("DOWN", 0.6)
+        tv.tap("ENTER", 0.6)
         tv.tap("DOWN", 0.6)
         tv.tap("ENTER", 2)
         assert tv.file() == "live.ts"
@@ -490,6 +561,10 @@ with tempfile.TemporaryDirectory() as tmp:
         # A channel that drops comes back by itself, also if it dropped behind the menu; one that never opened goes back to the menu.
         (Path(tmp) / "state.json").unlink()
         tv = Tv(tmp, Path(tmp, "one"))
+        tv.tap("ENTER", 2)
+        tv.tap("DOWN")
+        tv.hold("ENTER", 0.9)
+        assert not tv.get("pause"), "a live stream keeps going behind the menu, even after turning off was cancelled"
         tv.tap("ENTER", 2)
         for behind in False, True:
             assert tv.file() == "live.ts" and not tv.get("pause")
@@ -517,7 +592,7 @@ with tempfile.TemporaryDirectory() as tmp:
         Path(tmp, "odd", "x.m3u").write_text(f"#EXTINF:-1,../../Outside\n{base}/live.ts\n#EXTINF:-1,Zeta\n{base}/live.ts?2\n")
         tv = Tv(inside, Path(tmp, "odd"), **pc)
         tv.tap("ENTER", 2)
-        tv.tap("ENTER", 1)
+        tv.tap("SPACE", 1)
         tv.close()
         assert (inside / "..%2F..%2FOutside.jpg").exists() and not Path(tmp, "Outside.jpg").exists()
         # The server keeps answering but the channel stands still: it is opened again.
@@ -581,7 +656,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.cmd("set_property", "speed", 1)
     time.sleep(6)
     assert tv.file() == "cut.mkv" and not tv.get("pause") and tv.get("time-pos") > p - 6, (p, tv.file(), tv.get("time-pos"))
-    tv.tap("ENTER")
+    tv.tap("SPACE")
     assert tv.get("pause"), "the keys still work"
     tv.close()
     # Three times at the same point: the declared duration is wrong, so it moves on.
@@ -638,7 +713,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tv = Tv(tmp, Path(tmp, "many"), MINITV_ASK="5", MINITV_PC="1")
     tv.tap("ENTER", 8)
     assert tv.file() == "04.mkv" and tv.get("pause")
-    tv.tap("d")
+    tv.tap("RIGHT")
     assert tv.get("time-pos") < 0.5, "no seeking behind the question"
     tv.tap("t", 7)
     assert tv.p.poll() is None and tv.get("pause"), "never: it does not turn off"
@@ -666,7 +741,9 @@ with tempfile.TemporaryDirectory() as tmp:
     # On the TV the PC keys do nothing.
     tv = Tv(tmp, series)
     tv.tap("ENTER")
-    tv.tap("d")
-    assert tv.get("time-pos") < 5
+    v = tv.get("volume")
+    for key in "SPACE", "s", "RIGHT":
+        tv.tap(key)
+    assert not tv.get("pause") and tv.get("volume") == v + 5 and tv.get("time-pos") < 10
     tv.close()
 print("All good")

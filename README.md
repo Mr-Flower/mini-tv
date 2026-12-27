@@ -35,28 +35,34 @@ chmod +x MiniTV-x86_64.AppImage
 
 Series go in the `MiniTV` folder in your home directory, created on first launch. **There is no need to convert the videos**: mpv plays the originals.
 
-| Key | What it does |
-|---|---|
-| ↑ ↓ | scroll through the series; during an episode, open the menu |
-| Enter | play, pause; hold to quit |
-| ← → | volume; in the menu, choose the episode |
-| M | mute; hold for subtitles, then press again for audio languages. In the menu, hold to choose the language of the interface |
-| H | all the keys, on screen; also works on the TV with a keyboard plugged in |
-| T | how many episodes before "Are you still watching?": 1, 2, 3 or never (the default); on a live channel, how many hours. Remembered; also works on the TV with a keyboard plugged in |
-| A D | back and forward 10 seconds (PC only) |
-| Page Up, Page Down | previous and next episode (PC only) |
-| Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel (PC only) |
-| F, F11, double click | full screen on the monitor the window is on: next time it reopens the same way, on the same monitor. Press again to go back to a window (PC only) |
-| Esc | leave full screen, then quit; next time it still reopens in full screen |
+| Key | During an episode | In the menu |
+|---|---|---|
+| Space | pause, resume | play |
+| Enter | open the menu | play; on the series you were watching, go back to the episode |
+| ← → | back and forward 10 seconds | choose the episode |
+| ↑ ↓ | volume | choose the series |
+| Page Up, Page Down | previous and next episode | |
+| S | subtitles: ↑ ↓ to choose, S or Enter to close | |
+| A | audio language, the same way | |
+| L | | language of the interface, the same way |
+| M | mute | mute |
+| F, F11, double click | full screen on the monitor the window is on: next time it reopens the same way, on the same monitor. Press again to go back to a window | the same |
+| Esc | leave full screen, then quit; next time it still reopens in full screen | the same |
+| H | all the keys, on screen | the same |
+| Z | how the picture fits the screen: automatic, original, fill the screen (cuts the edges), stretch. Remembered for each series and channel | |
+| T | how many episodes before "Are you still watching?": 1, 2, 3 or never (the default); on a live channel, how many hours. Remembered | the same |
 
-From source: `tv/minitv` starts the TV version, `MINITV_PC=1 tv/minitv` the PC one. Both accept a different folder as the first argument.
+On a live channel ← →, Page Up and Page Down do nothing.
+
+From source: `tv/minitv` starts the TV version, `MINITV_PC=1 tv/minitv` the PC one. In the TV version the keyboard stands for the two knobs instead: ↑ ↓ and Enter are the series knob, ← → and M the volume knob; H shows the keys. Both accept a different folder as the first argument.
 
 ## Your series
 
-One folder per series; the folder name is what appears in the menu. It can contain a subfolder for each season.
+Films go straight into the main folder: each one is an entry in the menu, named after its file without details such as `1080p`. Series have one folder each; the folder name is what appears in the menu. It can contain a subfolder for each season.
 
 ```
 ~/MiniTV/
+├── Some Film (1976) 1080p.mkv
 ├── Dragon Ball Z/
 │   ├── Dragon Ball Z - S01E01 - The Mysterious Warrior.mkv
 │   └── Dragon Ball Z - S01E02 - ....mkv
@@ -64,6 +70,8 @@ One folder per series; the folder name is what appears in the menu. It can conta
     └── Season 1/
         └── 1x01.mkv
 ```
+
+Videos in the main folder numbered like `S01E05` or `1x05` are not films: together they make up one series, named after the main folder.
 
 There is no need to rename files: the most common patterns are recognised (`S01E05`, `1x05`, `Episode 5`, `- 05`), and episode 2 comes before episode 10.
 
@@ -93,7 +101,7 @@ http://server/series/episode2.mkv
 - **Choosing an episode:** in the menu, turn the volume knob, then confirm with the series knob. A different episode starts from the beginning.
 - **Choosing the language:** in the menu, hold the volume knob, turn it to the language you want and press.
 - The series only changes when you confirm. If you open the menu during an episode and touch nothing for 15 seconds, the episode resumes.
-- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter on a PC). With no answer, the TV turns off after a minute, at the start of that episode. A live channel has no episodes, so the same setting counts hours: 1, 2 or 3. On the TV, plug in a keyboard to set it once.
+- If you tend to leave it on, the T key makes it ask "Are you still watching?" after 1, 2 or 3 episodes in a row without touching anything; at first it never asks. The next episode waits until you press the series knob (Enter or Space on a PC). With no answer, the TV turns off after a minute, at the start of that episode. A live channel has no episodes, so the same setting counts hours: 1, 2 or 3. On the TV, plug in a keyboard to set it once.
 - When an episode ends the next one starts; at the end of a series you return to the menu.
 - Each series remembers its episode, position, subtitles and audio. The position is saved every 10 seconds, so it survives a power cut.
 - After turning the TV back on, changing series or pausing for more than a minute, playback restarts 5 seconds earlier.
@@ -154,7 +162,7 @@ The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi tha
 Every text on screen is in `tv/mpv/languages.lua`: to add a language, copy a block and translate it.
 
 ```bash
-python3 tv/test_minitv.py             # about six minutes, requires mpv and ffmpeg
+python3 tv/test_minitv.py             # about ten minutes, requires mpv and ffmpeg
 python3 convert/test_convert.py
 tv/appimage/build.sh APPIMAGETOOL RUNTIME
 ```

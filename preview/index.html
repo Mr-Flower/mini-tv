@@ -36,39 +36,39 @@ b, h1, h2 { font-weight: 800; }
 .bold { font-weight: 800; }
 .num { font-variant-numeric: tabular-nums; }
 .sub { white-space: pre-line; left: 80px; right: 80px; bottom: 26px; text-align: center; font: 800 29px/1.25 "BPreplay"; -webkit-text-stroke: 6px #000; paint-order: stroke fill; transition: translate .2s var(--out); }
-.panel { left: 24px; right: 24px; padding: 0 28px; background: rgb(13 21 23 / .9); border-radius: 14px; transition: opacity .18s var(--out), translate .18s var(--out); }
+.panel { left: 24px; right: 24px; padding: 0 32px; background: rgb(13 21 23 / .9); border-radius: 14px; transition: opacity .18s var(--out), translate .18s var(--out); }
 .panel.hide { opacity: 0; }
-.track { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
-.track i { position: absolute; inset: 0; border-radius: 6px; background: var(--accent); transform-origin: 0 50%; }
-#volume { top: 24px; height: 76px; display: grid; grid-template-columns: 116px 1fr 60px; align-items: center; gap: 20px; font-size: 28px; }
-#volume.hide { translate: 0 -12px; } #volume b:last-child { text-align: right; }
-#next { top: 24px; right: auto; height: 76px; line-height: 76px; font-size: 27px; }
-#next.hide { translate: 0 -12px; }
-#pause { bottom: 24px; height: 138px; padding-top: 18px; }
+.track { position: relative; height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
+.track i { position: absolute; inset: 0; border-radius: 5px; background: var(--accent); transform-origin: 0 50%; }
+/* The places are those of DESIGN.md: lists on the left, messages at the bottom left, one at a time */
+#volume { bottom: 24px; right: auto; width: 600px; height: 64px; display: grid; grid-template-columns: 126px 1fr 50px; align-items: center; gap: 20px; font-size: 30px; }
+#volume.hide { translate: 0 12px; } #volume b:last-child { text-align: right; }
+#next { bottom: 24px; right: auto; height: 64px; line-height: 64px; font-size: 30px; }
+#next.hide { translate: 0 12px; }
+#pause { bottom: 24px; height: 136px; padding-top: 18px; }
 #pause.hide { translate: 0 12px; }
-#pause .row { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; font-size: 23px; }
+#pause .row { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; font-size: 22px; }
 #pause .row:first-child { font-size: 30px; line-height: 1.2; margin-bottom: 12px; }
 #pause .row:last-child { margin-top: 6px; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-#subs { top: 24px; right: auto; width: 380px; padding: 14px 12px; font-size: 27px; line-height: 48px; }
-#subs.hide { translate: 0 -12px; } #subs b, #subList div { display: block; padding: 0 16px; }
-#subs small { float: right; font-size: 21px; font-weight: 500; color: var(--soft); }
+#subs { top: 24px; right: auto; width: 380px; padding: 4px 8px 8px; font-size: 30px; line-height: 54px; }
+#subs.hide { translate: 0 -12px; } #subs b, #subList div { display: block; padding: 0 24px; } #subs b { color: var(--soft); line-height: 60px; }
+#subs small { float: right; font-size: 22px; }
 #subList .on { background: rgb(255 255 255 / .2); border-radius: 10px; font-weight: 800; }
 
 #menu { inset: 0; background: linear-gradient(90deg, rgb(13 21 23 / .62) 0 52%, rgb(13 21 23 / .2)); }
 #list { position: absolute; inset: 0; }
 #list div { position: absolute; left: 56px; width: 500px; height: 60px; line-height: 60px; font-size: 30px; color: var(--text); transition: translate .18s var(--out); }
-#sel { position: absolute; left: 24px; top: 146px; width: 600px; height: 136px; padding: 14px 32px 0; border-radius: 14px; background: rgb(0 0 0 / .62); color: var(--text); }
+#sel { position: absolute; left: 24px; top: 134px; width: 600px; height: 136px; padding: 13px 32px 0; border-radius: 14px; background: rgb(13 21 23 / .9); color: var(--text); }
 #sel h2 { font-size: 44px; line-height: 58px; }
-#sel p { font-size: 23px; line-height: 1.4; }
-#sel .track { height: 8px; margin-top: 7px; }
-#hint { position: absolute; left: 56px; right: 40px; bottom: 20px; display: flex; justify-content: space-between; font-size: 21px; color: var(--text); }
-#pos { color: var(--text); }
+#sel p { font-size: 22px; line-height: 1.4; }
+#sel .track { margin-top: 6px; }
+#hint { position: absolute; left: 56px; right: 56px; bottom: 40px; display: flex; justify-content: space-between; font-size: 22px; line-height: 32px; color: var(--soft); }
 
 .full { inset: 0; background: var(--ink); padding: 0 56px; display: grid; align-content: center; gap: 14px; }
-.full h2 { font-size: 42px; line-height: 1.15; } .full p { font-size: 25px; line-height: 1.35; color: var(--soft); max-width: 640px; text-wrap: balance; }
-.full .track { margin-top: 18px; height: 16px; border-radius: 8px; } .full .track i { border-radius: 8px; }
+.full h2 { font-size: 44px; line-height: 1.15; } .full p { font-size: 26px; line-height: 1.35; color: var(--soft); max-width: 640px; text-wrap: balance; }
+.full .track { margin-top: 18px; }
 #dark { inset: 0; background: #000; }
 [hidden] { display: none !important; }
 
@@ -186,19 +186,21 @@ function draw() {
   show("menu", menu); show("empty", mode === "menu" && !shows.length);
   show("off", mode === "off" || (holding && hold > .4)); show("dark", mode === "dark");
   show("sub", mode === "play" || mode === "pause");
-  $("sub").style.translate = mode === "pause" ? "0 -144px" : "";
-  panel("volume", volT > 0 && !subs && mode !== "off" && mode !== "dark"); panel("next", nextT > 0 && !subs && volT <= 0 && mode === "play"); panel("pause", mode === "pause");
+  const left = Math.ceil(15 - idle), says = menu ? note || (from && left <= 5 ? "Back to the episode in " + left : "") : nextT > 0 && mode === "play" ? $("nextText").textContent : "";
+  const quiet = mode === "off" || mode === "dark" || volT > 0;
+  if (says) $("nextText").textContent = says;
+  $("sub").style.translate = "0 " + (volT > 0 || says ? -83 : mode === "pause" ? -154 : 0) + "px";     // above what is at the bottom
+  panel("volume", volT > 0 && mode !== "off" && mode !== "dark"); panel("next", says && !quiet); panel("pause", mode === "pause" && volT <= 0);
   $("volName").textContent = mute ? "Muted" : "Volume"; $("volNum").textContent = vol; bar("volBar", mute ? 0 : vol / 100);
   if (mode === "pause") { $("pTitle").textContent = x.title || x.name; $("pEp").textContent = label(x); bar("pBar", x.t / x.len); $("pNow").textContent = clock(x.t); $("pLeft").textContent = "-" + clock(x.len - x.t); }
   if (menu) {
     fitTitle($("sTitle"), x.name);
-    $("sInfo").textContent = note || (other ? "Start from " + label({ s: x.s, e: pick }) : x.t ? "Resume " + label(x) + ", " + Math.ceil((x.len - x.t) / 60) + " min left" : "Start from " + label(x));
+    $("sInfo").textContent = other ? "Start from " + label({ s: x.s, e: pick }) : x.t ? "Resume " + label(x) + ", " + Math.ceil((x.len - x.t) / 60) + " min left" : "Start from " + label(x);
     bar("sBar", other ? 0 : x.t / x.len);
-    const left = Math.ceil(15 - idle);
-    $("hintText").textContent = from && left <= 5 ? "Back to the episode in " + left : "Top: series, press to play. Bottom: episode";
+    $("hintText").textContent = says || volT > 0 ? "" : "Top: series, press to play. Bottom: episode";
     $("pos").textContent = sel + 1 + " of " + shows.length;
     const n = shows.length, ring = n >= 5, rows = [];
-    for (const [d, y] of [[-2, 18], [-1, 80], [1, 288], [2, 350]]) { const i = sel + d; if (ring || (i >= 0 && i < n)) rows.push([shows[(i + n) % n].name, y]); }
+    for (const [d, y] of [[-2, 21.5], [-1, 76.5], [1, 267.5], [2, 322.5]]) { const i = sel + d; if (ring || (i >= 0 && i < n)) rows.push([shows[(i + n) % n].name, y]); }
     $("list").replaceChildren(...rows.map(([name, y]) => { const r = document.createElement("div"); r.className = "clip"; r.textContent = name; r.style.top = y + "px"; r.style.translate = "0 " + shift + "px"; return r; }));
     if (shift) { $("list").offsetHeight; for (const r of $("list").children) r.style.translate = "0 0"; shift = 0; }
   }
@@ -209,7 +211,7 @@ function openMenu() { subT = 0; from = mode === "play"; mode = "menu"; sel = at;
 function turn(d) {
   if (mode === "off" || mode === "dark" || !shows.length) return;
   if (mode !== "menu") openMenu();
-  else { const n = shows.length, i = n >= 5 ? (sel + d + n) % n : Math.max(0, Math.min(n - 1, sel + d)); if (i !== sel) { shift = d * 40; pick = 0; } sel = i; idle = 0; note = ""; }
+  else { const n = shows.length, i = n >= 5 ? (sel + d + n) % n : Math.max(0, Math.min(n - 1, sel + d)); if (i !== sel) { shift = d * 55; pick = 0; } sel = i; idle = 0; note = ""; }
   draw();
 }
 function press() {

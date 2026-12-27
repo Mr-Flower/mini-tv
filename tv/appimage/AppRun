@@ -7,5 +7,12 @@ if ! command -v mpv >/dev/null; then
     exit 1
 fi
 export MINITV_PC=1
-# The desktop takes the icon from the .desktop file with this name: Gear Lever installs it as mini_tv.desktop
-exec "$here/minitv" "$@" --wayland-app-id=mini_tv
+# The desktop takes the icon from the .desktop file with this name: Gear Lever installs it as mini_tv.desktop.
+# KDE's task bar looks at the name of the program first, so mpv runs from a copy with our name.
+MINITV_MPV=${XDG_CACHE_HOME:-$HOME/.cache}/minitv/mini_tv
+if ! cmp -s "$(command -v mpv)" "$MINITV_MPV"; then
+    mkdir -p "${MINITV_MPV%/*}" && cp "$(command -v mpv)" "$MINITV_MPV.new" && mv -f "$MINITV_MPV.new" "$MINITV_MPV"
+fi
+[ -x "$MINITV_MPV" ] || MINITV_MPV=mpv     # no room, or a disk where programs cannot run
+export MINITV_MPV
+exec "$here/minitv" "$@" --wayland-app-id=mini_tv --x11-name=mini_tv --audio-client-name="Mini TV"

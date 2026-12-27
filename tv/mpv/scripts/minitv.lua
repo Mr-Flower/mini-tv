@@ -1,5 +1,5 @@
 -- Mini TV: series menu, resume, volume and subtitles, drawn on top of mpv.
--- Sizes are in pixels of an 800x480 screen and adapt to any window.
+-- Sizes are in pixels of an 800x480 screen; a larger window has more room, see DESIGN.md.
 local mp = require "mp"
 local msg = require "mp.msg"
 local utils = require "mp.utils"
@@ -40,7 +40,7 @@ local note, toast = nil, nil
 local vol_t, toast_t, sub_t, idle_t, off_t, seek_t = 0, 0, 0, 0, 0, 0
 local kind, subs, sub_at = "sub", {}, 1      -- open panel: "sub" (subtitles), "audio" or "language"
 local series_down, was_paused, vol_down, vol_long    -- when each knob was pressed
-local slide = 0
+local slide = 0                         -- how many rows the menu still has to move
 local cut_path, cut_t, cut_n            -- where the last link was cut off, and how many times in a row
 local lost_t, next_t                    -- when a link that was playing dropped, and when the next episode started by itself
 local moved_p, moved_t = nil, 0         -- last position seen, and when it last changed
@@ -548,7 +548,7 @@ local function seek(secs)
     local x = playing()
     if mode ~= "play" and mode ~= "pause" or asked_t or x and x.live then return end
     mp.commandv("seek", secs, "relative+exact")
-    seek_t = 2
+    seek_t, vol_t, toast_t = 2, 0, 0
 end
 
 -- Full screen applies to the monitor the window is on, and is remembered for next time:
@@ -658,15 +658,15 @@ local function turn_subs(d)
 end
 
 -- Drawing ---------------------------------------------------------------------------------------------
+-- The rules are in DESIGN.md: two vertical lines, three text sizes, one surface, and a place for each kind of thing.
 
-local W, H = 800, 480
-local OX, OY = 0, 0     -- extra room at the sides or above and below, when the screen is not 800x480
+local W, H = 800, 480           -- size of the window in the units used below, never less than this
 -- shortcut: chosen by eye for a 1440p monitor; make it a setting if it does not suit other monitors
-local MAX_ZOOM = 2      -- the interface grows with the window up to this, so it is not huge on a large monitor
-local EX, EY = 0, 0     -- the part of the extra room due to that limit
-local SX, SY = 0, 0     -- shift of what is being drawn
--- Which edge the next things stick to when there is room: -1 left or top, 0 centre, 1 right or bottom.
-local function place(h, v) SX, SY = h * EX, v * EY end
+local MAX_ZOOM = 2              -- the interface grows with the window up to this, so it is not huge on a large monitor
+local EDGE, LEFT = 24, 56       -- where panels start, and where every text starts; the same on the other side
+local ROW, STRIP, CARD, GAP = 54, 64, 136, 12     -- height of a row of a list, of a panel with one line and of one with three; space between two panels
+local COLUMN, SIDE = 600, 380   -- least width of the menu and of the other lists
+local LARGE, MEDIUM, SMALL = 44, 30, 22  -- text sizes
 local TEXT, SOFT, INK, BLACK, WHITE = "F5F7F4", "C6C7B9", "17150D", "000000", "FFFFFF"   -- BGR
 local FONT = "BPreplay"        -- only the bold is included: without \b1 the system picks another font
 local LINE = 1.374      -- this font's line height relative to its size
@@ -675,21 +675,22 @@ local ruler = mp.create_osd_overlay("ass-events")
 ruler.hidden, ruler.compute_bounds = true, true
 
 local function alpha(a) return ("%02X"):format(math.floor((1 - a) * 255 + 0.5)) end
+local function clamp(x, low, high) return math.max(low, math.min(high, x)) end
 
 local function rect(x, y, w, h, r, color, a)
     local d = assdraw.ass_new()
     d:draw_start()
     if r > 0 then d:round_rect_cw(x, y, x + w, y + h, r) else d:rect_cw(x, y, x + w, y + h) end
     d:draw_stop()
-    return ("{\\an7\\pos(%.1f,%.1f)\\bord0\\shad0\\1c&H%s&\\1a&H%s&}"):format(OX + SX, OY + SY, color, alpha(a)) .. d.text
+    return ("{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&}"):format(color, alpha(a)) .. d.text
 end
 
 local function style(px) return ("\\bord0\\shad0\\b1\\q2\\fn%s\\fs%.1f"):format(FONT, px * LINE) end
 local function escape(s) return (s:gsub("\\", "\\\226\129\160"):gsub("{", "\\{"):gsub("%c", " ")) end
 
--- y is the centre of the line; an: 4 left, 6 right.
-local function text(s, x, y, px, color, an)
-    return ("{\\an%d\\pos(%.1f,%.1f)%s\\1c&H%s&\\1a&H00&}"):format(an or 4, x + OX + SX, y + OY + SY, style(px), color or TEXT) .. escape(s)
+-- y is the centre of the line; an: 4 left, 5 centre, 6 right.
+local function text(s, x, y, px, color, an, a)
+    return ("{\\an%d\\pos(%.1f,%.1f)%s\\1c&H%s&\\1a&H%s&}"):format(an or 4, x, y, style(px), color or TEXT, alpha(a or 1)) .. escape(s)
 end
 
 local widths = {}
@@ -700,71 +701,101 @@ local function width(s, px)
         ruler.data = ("{\\an7\\pos(0,0)%s}"):format(style(px)) .. escape(s)
         local b = ruler:update()
         if not b or not b.x1 then return 0 end
-        widths[k] = b.x1
+        -- What is wider than the window is measured only up to its edge: a quarter of the size tells the rest
+        widths[k] = b.x1 < W - 2 and b.x1 or 4 * width(s, px / 4)
     end
     return widths[k]
 end
 
--- Shrinks the text until it fits, then cuts it.
+-- A text that is a little too long shrinks, down to min; a longer one keeps its size and is cut.
 local function fit(s, px, min, max)
-    while px > min and width(s, px) > max do px = px - 2 end
-    if width(s, px) <= max then return s, px end
+    for size = px, min, -2 do
+        if width(s, size) <= max then return s, size end
+    end
     while #s > 0 and width(s .. "...", px) > max do s = s:gsub("[%z\1-\127\192-\255]?[\128-\191]*$", "") end
     return s .. "...", px
 end
 
-local function track(out, x, y, w, h, p)
-    out[#out + 1] = rect(x, y, w, h, h / 2, WHITE, 0.28)
-    p = math.max(0, math.min(1, p))
-    if p > 0 then out[#out + 1] = rect(x, y, math.max(h, w * p), h, h / 2, TEXT, 1) end
+-- A list is as wide as its longest name needs, if the window has more room than the smallest one.
+local function list_width(list, least)
+    local w = least
+    for _, x in ipairs(list) do w = math.max(w, width(x.name, MEDIUM) + 2 * (LEFT - EDGE)) end
+    return math.min(w, W - 800 + least)
+end
+
+-- The chosen text: one that would be cut is shown whole instead: after a second it scrolls to its end and back.
+local still, scrolling = {}, false      -- for each place, the text in it and since when
+local WAIT, SPEED = 1, 80               -- seconds it stands still, units per second
+local function chosen(out, place, s, y, px, min, max)
+    local now, was = mp.get_time(), still[place]
+    if not was or was.s ~= s or now - was.seen > 0.5 then was = { s = s, from = now } still[place] = was end
+    was.seen = now
+    local short, size = fit(s, px, min, max)
+    local hidden = width(s, px) - max
+    local gone = short ~= s and ((now - was.from) % (WAIT + 2 * hidden / SPEED) - WAIT) * SPEED or 0
+    if gone <= 0 then out[#out + 1] = text(short, LEFT, y, size) return end
+    scrolling = true
+    if gone > hidden then gone = 2 * hidden - gone end      -- on the way back
+    out[#out + 1] = ("{\\clip(%d,0,%d,%d)}"):format(LEFT, LEFT + max, H) .. text(s, LEFT - gone, y, px)
+end
+
+local function track(out, x, y, w, p)      -- y is the centre
+    local h = 10
+    p = clamp(p, 0, 1)
+    out[#out + 1] = rect(x, y - h / 2, w, h, h / 2, WHITE, 0.28)
+    if p > 0 then out[#out + 1] = rect(x, y - h / 2, math.max(h, w * p), h, h / 2, TEXT, 1) end
 end
 local function panel(out, x, y, w, h) out[#out + 1] = rect(x, y, w, h, 14, INK, 0.9) end
 local function clock(s) s = math.max(0, math.floor(s)) return ("%02d:%02d"):format(math.floor(s / 60), s % 60) end
 
--- Dark veil over the frame, lighter towards the right.
-local VEIL = {}
 local function resize()
     local d = mp.get_property_native("osd-dimensions")
-    local shape = d and d.h and d.h > 0 and d.w / d.h or W / H
-    local w, h = math.max(W, H * shape), math.max(H, W / shape)
-    -- With the desktop at 200%, twice the pixels are the same size to the eye
-    local limit = MAX_ZOOM * math.max(1, mp.get_property_number("display-hidpi-scale") or 1)
-    local more = d and d.h and math.max(1, math.min(1.5, d.h / h / limit)) or 1     -- never below two thirds: a 4K TV is far away
-    EX, EY = w * (more - 1) / 2, h * (more - 1) / 2
-    w, h = w * more, h * more
-    OX, OY, widths = (w - W) / 2, (h - H) / 2, {}
-    place(0, 0)
-    osd.res_x, osd.res_y, ruler.res_x, ruler.res_y = w, h, w, h
-    -- A light veil everywhere plus one on the left, with a blurred right edge (the other edges stay off screen).
-    VEIL = {
-        rect(-OX, -OY, w, h, 0, INK, 0.2),
-        (rect(-OX - 400, -OY - 400, OX - EX + 1010, h + 800, 0, INK, 0.525):gsub("\\bord0", "\\bord0\\blur90", 1)),
-    }
-end
-
-local function draw_list(out, list, chosen, info, progress, hint)
-    local n = #list
-    place(-1, 0)
-    for _, row in ipairs { { -2, 48 }, { -1, 110 }, { 1, 318 }, { 2, 380 } } do
-        local i = chosen + row[1]
-        if n >= 5 then i = (i - 1) % n + 1 end
-        if list[i] then out[#out + 1] = text(fit(list[i].name, 30, 30, 500), 56, row[2] + slide, 30) end
+    W, H, widths = 800, 480, {}
+    if d and d.h and d.h > 0 and d.w > 0 then
+        local zoom = math.min(d.w / W, d.h / H)
+        -- With the desktop at 200%, twice the pixels are the same size to the eye. Never below two thirds: a 4K TV is far away
+        local limit = MAX_ZOOM * math.max(1, mp.get_property_number("display-hidpi-scale") or 1)
+        zoom = math.max(math.min(zoom, limit), zoom * 2 / 3)
+        W, H = d.w / zoom, d.h / zoom
     end
-    out[#out + 1] = rect(24, 146, 600, 136, 14, BLACK, 0.62)
-    local name, px = fit(list[chosen].name, 44, 30, 536)
-    out[#out + 1] = text(name, 56, 189, px)
-    info, px = fit(info, 23, 18, 536)
-    out[#out + 1] = text(info, 56, 234, px)
-    if progress then track(out, 56, 257, 536, 8, progress) end
-    hint, px = fit(hint, 21, 17, 680 - width(T.of:format(chosen, n), 21))
-    place(-1, 1)
-    out[#out + 1] = text(hint, 56, 444, px)
-    place(1, 1)
-    out[#out + 1] = text(T.of:format(chosen, n), 760, 444, 21, TEXT, 6)
+    osd.res_x, osd.res_y, ruler.res_x, ruler.res_y = W, H, W, H
 end
 
-local function draw_menu(out)
-    for _, v in ipairs(VEIL) do out[#out + 1] = v end
+-- The menu. The rows fill the height; when the series are more than those, they turn in a circle behind a still card,
+-- otherwise they stay still and the card moves.
+local function menu_rows()
+    local room = H - 2 * EDGE - STRIP - GAP - CARD
+    local rows = math.floor(room / ROW)
+    return rows, room, #shows > rows + 1
+end
+
+local function draw_carousel(out, max)
+    local rows, room, circle = menu_rows()
+    local above, below, pitch, card = math.floor(rows / 2), math.ceil(rows / 2), room / rows, nil
+    if circle then card = EDGE + above * pitch + CARD / 2
+    else
+        pitch = math.min(room / math.max(1, #shows - 1), ROW * 1.3)
+        above, below = sel - 1 - slide, #shows - sel + slide
+        card = EDGE + (room - (#shows - 1) * pitch) / 2 + above * pitch + CARD / 2
+    end
+    for i = math.ceil(-above - 1 - slide), math.floor(below + 1 - slide) do
+        local far = i + slide      -- rows between this one and the card
+        local x = shows[circle and (sel - 1 + i) % #shows + 1 or sel + i]
+        if x and x ~= shows[sel] and math.abs(far) >= 0.5 then
+            local y = card + far * pitch + clamp(far, -1, 1) * (CARD - pitch) / 2
+            local name, px = fit(x.name, MEDIUM, 26, max)
+            out[#out + 1] = text(name, LEFT, y, px, TEXT, 4, clamp(math.min(above + 1 + far, 1 - 3 * (far - below)), 0, 1))     -- quicker below, where the hint is
+        end
+    end
+    return card - CARD / 2
+end
+
+local function draw_menu(out, hint)
+    local column = list_width(shows, COLUMN)
+    -- A light veil everywhere plus one on the left, with a blurred right edge (the other edges stay off screen)
+    out[#out + 1] = rect(0, 0, W, H, 0, INK, 0.2)
+    out[#out + 1] = rect(-400, -400, 400 + column + 10, H + 800, 0, INK, 0.525):gsub("\\bord0", "\\bord0\\blur90", 1)
+    if sub_t > 0 then return end        -- one list at a time
     local x = shows[sel]
     local i, t = shown(x)
     local m, label, title = memory(x), episode(x, i)
@@ -774,150 +805,177 @@ local function draw_menu(out)
         local min = math.max(1, math.ceil((m.dur - t) / 60))
         info = x.film and T.resume_film:format(min) or T.resume:format(label, min)
     end
-    local left = math.ceil(MENU_BACK - idle_t)
-    draw_list(out, shows, sel, note or info, not x.live and (m.dur and t / m.dur or 0) or nil,
-        from_play and playing() and left <= MENU_WARN and T.back_in:format(left)
-        or PC and T.hint_pc or T.hint_tv)
+    local room = column - 2 * (LEFT - EDGE)
+    local y = draw_carousel(out, room)
+    panel(out, EDGE, y, column, CARD)
+    chosen(out, "name", x.name, y + (x.live and 50 or 42), LARGE, 36, room)
+    chosen(out, "info", info, y + (x.live and 95 or 85), SMALL, 20, room)
+    if not x.live then track(out, LEFT, y + 113, room, m.dur and t / m.dur or 0) end
+    local count = T.of:format(sel, #shows)
+    out[#out + 1] = text(count, W - LEFT, H - LEFT, SMALL, SOFT, 6)
+    if hint then
+        local px
+        hint, px = fit(PC and T.hint_pc or T.hint_tv, SMALL, 16, W - 2 * LEFT - EDGE - width(count, SMALL))
+        out[#out + 1] = text(hint, LEFT, H - LEFT, px, SOFT)
+    end
 end
 
-local function draw_pause(out)
-    local x = playing()
-    if not x then return end
-    place(0, 1)
+-- The bottom of the screen: how far the episode is, and every message, one at a time. All return where they start.
+local function draw_time(out, x)
+    local y, right = H - EDGE - CARD, W - LEFT
     local label, title = episode(x, (current(x)))
     local t, dur = mp.get_property_number("time-pos", 0), mp.get_property_number("duration", 0)
-    if x.live then
-        panel(out, 24, 380, 752, 76)
-        out[#out + 1] = text(fit(x.name, 30, 24, 480), 52, 418, 30)
-        out[#out + 1] = text(label, 748, 418, 30, TEXT, 6)
-        return
-    end
     if x.film then label = "" end      -- the name is already on the left
-    panel(out, 24, 318, 752, 138)
-    local name, px = fit(title or x.name, 30, 24, 660 - width(label, 30))
-    out[#out + 1] = text(name, 52, 354, px)
-    out[#out + 1] = text(fit(label, 30, 30, 400), 748, 354, 30, TEXT, 6)
-    track(out, 52, 384, 696, 12, dur > 0 and t / dur or 0)
-    out[#out + 1] = text(clock(t), 52, 420, 23)
-    out[#out + 1] = text("-" .. clock(dur - t), 748, 420, 23, TEXT, 6)
+    panel(out, EDGE, y, W - 2 * EDGE, CARD)
+    local name, px = fit(title or x.name, MEDIUM, SMALL, W - 2 * LEFT - EDGE - width(label, MEDIUM))
+    out[#out + 1] = text(name, LEFT, y + 36, px)
+    out[#out + 1] = text(label, right, y + 36, MEDIUM, TEXT, 6)
+    track(out, LEFT, y + 68, W - 2 * LEFT, dur > 0 and t / dur or 0)
+    out[#out + 1] = text(clock(t), LEFT, y + 101, SMALL)
+    out[#out + 1] = text("-" .. clock(dur - t), right, y + 101, SMALL, TEXT, 6)
     if PC and mode == "pause" then
-        local hint, size = fit(T.hint_pause, 19, 15, 530)
-        out[#out + 1] = text(hint, 400, 421, size, SOFT, 5)
+        local hint, size = fit(T.hint_pause, SMALL, 16, W - 2 * LEFT - 200)
+        out[#out + 1] = text(hint, W / 2, y + 101, size, SOFT, 5)
     end
+    return y
 end
 
-local function draw_subs(out)
-    local rows = math.min(#subs, 5)
-    local first = math.max(1, math.min(sub_at - 2, #subs - rows + 1))
-    place(-1, -1)
-    panel(out, 24, 24, 380, 28 + 48 * (rows + 1))
-    local title, px = fit(kind == "sub" and T.subtitles or T[kind], 27, 20, 332)
-    out[#out + 1] = text(title, 52, 62, px)
+local function draw_message(out, s)
+    local px
+    s, px = fit(s, MEDIUM, SMALL, W - 2 * LEFT)
+    panel(out, EDGE, H - EDGE - STRIP, width(s, px) + 2 * (LEFT - EDGE), STRIP)
+    out[#out + 1] = text(s, LEFT, H - LEFT, px)
+    return H - EDGE - STRIP
+end
+
+local function draw_volume(out)
+    local mute, vol = mp.get_property_bool("mute"), math.floor(mp.get_property_number("volume", 0) + 0.5)
+    local right = EDGE + COLUMN - (LEFT - EDGE)
+    panel(out, EDGE, H - EDGE - STRIP, COLUMN, STRIP)
+    local name, px = fit(mute and T.muted or T.volume, MEDIUM, SMALL, 130)
+    out[#out + 1] = text(name, LEFT, H - LEFT, px)
+    track(out, LEFT + 146, H - LEFT, right - LEFT - 146 - 70, mute and 0 or vol / 100)
+    out[#out + 1] = text(tostring(vol), right, H - LEFT, MEDIUM, TEXT, 6)
+    return H - EDGE - STRIP
+end
+
+local function draw_bottom(out)
+    local x, left = playing(), math.ceil(MENU_BACK - idle_t)
+    if vol_t > 0 then return draw_volume(out) end
+    if mode == "menu" and #shows > 0 then
+        if note then return draw_message(out, note) end
+        if from_play and x and left <= MENU_WARN then return draw_message(out, T.back_in:format(left)) end
+    elseif toast_t > 0 then return draw_message(out, toast)
+    elseif asked_t or not x then return
+    elseif mode == "pause" or seek_t > 0 then
+        if x.live then return draw_message(out, x.name .. ", " .. T.live) end
+        return draw_time(out, x)
+    elseif mode == "play" and not ready and mp.get_time() - opened_t > 1 then return draw_message(out, T.connecting) end
+end
+
+-- Subtitles, audio or language: top left, down to where the bottom starts.
+local function draw_side(out, bottom)
+    local rows = math.min(#subs, math.floor((bottom - EDGE - STRIP - 8 - GAP) / ROW))
+    local first = clamp(sub_at - math.floor(rows / 2), 1, #subs - rows + 1)
+    local side = list_width(subs, SIDE)
+    local room = side - 2 * (LEFT - EDGE)
+    panel(out, EDGE, EDGE, side, STRIP + ROW * rows + 8)
+    local title, px = fit(kind == "sub" and T.subtitles or T[kind], MEDIUM, SMALL, room)
+    out[#out + 1] = text(title, LEFT, LEFT, px, SOFT)
     if kind == "sub" and #tracks("audio") > 1 then
-        local hint, size = fit(PC and "A: " .. T.audio or T.press_audio, 21, 16, 320 - width(title, px))
-        out[#out + 1] = text(hint, 384, 62, size, SOFT, 6)
+        local hint, size = fit(PC and "A: " .. T.audio or T.press_audio, SMALL, 16, room - 12 - width(title, px))
+        out[#out + 1] = text(hint, EDGE + side - (LEFT - EDGE), LEFT, size, SOFT, 6)
     end
     for r = 1, rows do
-        local i, y = first + r - 1, 62 + 48 * r
-        if i == sub_at then out[#out + 1] = rect(36, y - 24, 356, 48, 10, WHITE, 0.2) end
-        local name, size = fit(subs[i].name, 27, 22, 324)
-        out[#out + 1] = text(name, 52, y, size)
+        local i, y = first + r - 1, EDGE + STRIP + ROW * (r - 0.5)
+        if i == sub_at then out[#out + 1] = rect(EDGE + 8, y - ROW / 2, side - 16, ROW, 10, WHITE, 0.2) end
+        if i == sub_at then chosen(out, "row", subs[i].name, y, MEDIUM, 26, room)
+        else
+            local name, size = fit(subs[i].name, MEDIUM, 26, room)
+            out[#out + 1] = text(name, LEFT, y, size)
+        end
     end
 end
 
-local function draw_full(out, title, lines)
-    out[#out + 1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, INK, 1)
+-- A page takes the whole screen: a title and a few lines, half way down.
+local function draw_page(out, title, lines, progress)
     local px
-    title, px = fit(title, 42, 30, 688)
-    out[#out + 1] = text(title, 56, 180, px)
+    local y = (H - ROW - #lines * 36 - (progress and 40 or 0)) / 2
+    out[#out + 1] = rect(0, 0, W, H, 0, INK, 1)
+    title, px = fit(title, LARGE, MEDIUM, W - 2 * LEFT)
+    out[#out + 1] = text(title, LEFT, y + ROW / 2, px)
     for i, l in ipairs(lines) do
-        l, px = fit(l, 25, 20, 688)
-        out[#out + 1] = text(l, 56, 196 + i * 34, px, SOFT)
+        l, px = fit(l, SMALL + 4, 20, W - 2 * LEFT)
+        out[#out + 1] = text(l, LEFT, y + ROW + (i - 0.5) * 36, px, SOFT)
     end
+    if progress then track(out, LEFT, y + ROW + #lines * 36 + 25, 688, progress) end
 end
 
+-- The keys: a table that fills the page.
 local function draw_help(out)
-    out[#out + 1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, INK, 1)
-    out[#out + 1] = text(T.keys, 56, 42, 30)
-    local function cell(s, x, y, px, max)
-        s, px = fit(s, px, 15, max)
-        out[#out + 1] = text(s, x, y, px)
-    end
-    if PC then
-        -- Up to two texts: during the episode, in the menu. A single one can be as wide as both.
-        cell(T.help_play, 190, 44, 21, 320)
-        cell(T.help_menu, 530, 44, 21, 240)
-        for i, k in ipairs { T.key_space, T.key_enter, "← →", "↑ ↓", T.key_page, "S  A", "L", "M", "F", "Esc", "Z", "T" } do
-            local y, row = 50 + i * 30, T.help_pc[i]
-            cell(k, 56, y, 21, 124)
-            cell(row[1], 190, y, 21, row[2] and 320 or 580)
-            if row[2] then cell(row[2], 530, y, 21, 240) end
+    local keys = PC and { T.key_space, T.key_enter, "← →", "↑ ↓", T.key_page, "S  A", "L", "M", "F", "Esc", "Z", "T" }
+        or { "↑ ↓", T.key_enter, "← →", "M", "T", "Esc" }
+    local pitch = math.min(48, (H - 2 * EDGE) / (#keys + 2))
+    local px = pitch > 42 and W > 1200 and MEDIUM or SMALL
+    local top, right = (H - pitch * (#keys + 2)) / 2, W - LEFT
+    -- Two texts: during the episode, in the menu. A single one can be as wide as both.
+    local second, third = LEFT + (W - 2 * LEFT) * 0.2, LEFT + (W - 2 * LEFT) * 0.69
+    local function line(n, key, a, b, color)
+        local y = top + pitch * (n + 0.5)
+        local function cell(s, x, stop)
+            local size
+            s, size = fit(s, px, 15, stop - x)
+            out[#out + 1] = text(s, x, y, size, color)
         end
-    else
-        for i, k in ipairs { "↑ ↓", T.key_enter, "← →", "M", "T", "Esc" } do
-            cell(k, 56, 56 + i * 36, 23, 134)
-            cell(T.help[i], 200, 56 + i * 36, 23, 560)
-        end
+        cell(key, LEFT, second - 12)
+        if a then cell(a, second, b and third - 12 or right) end
+        if b then cell(b, third, right) end
     end
-    out[#out + 1] = text(T.help_close, 56, 450, 21, SOFT)
+    out[#out + 1] = rect(0, 0, W, H, 0, INK, 1)
+    line(0, T.keys, PC and T.help_play, PC and T.help_menu, SOFT)
+    for i, k in ipairs(keys) do
+        if PC then line(i, k, T.help_pc[i][1], T.help_pc[i][2]) else line(i, k, T.help[i]) end
+    end
+    local close, size = fit(T.help_close, px, 15, right - LEFT)
+    out[#out + 1] = text(close, LEFT, top + pitch * (#keys + 1.5), size, SOFT)
 end
 
+local glide      -- redraws at every frame while something moves
 local function draw()
-    local out, held = {}, series_down and mp.get_time() - series_down or 0
-    place(0, 0)
+    scrolling = false
+    local out, held, bottom = {}, series_down and mp.get_time() - series_down or 0, nil
     -- With no video open, mpv leaves the remains of the previous one on screen
-    if not mp.get_property_native("video-params") then out[1] = rect(-OX, -OY, W + 2 * OX, H + 2 * OY, 0, BLACK, 1) end
-    if mode == "off" then
-        draw_full(out, T.off, PC and T.off_pc or T.off_tv)
-        track(out, 56, 300, 688, 16, 1)
-    elseif held > HOLD then
-        draw_full(out, T.hold, T.hold_text)
-        track(out, 56, 300, 688, 16, (held - HOLD) / (HOLD_OFF - HOLD))
+    if not mp.get_property_native("video-params") then out[1] = rect(0, 0, W, H, 0, BLACK, 1) end
+    if mode == "off" then draw_page(out, T.off, PC and T.off_pc or T.off_tv, 1)
+    elseif held > HOLD then draw_page(out, T.hold, T.hold_text, (held - HOLD) / (HOLD_OFF - HOLD))
     elseif help then draw_help(out)
     else
-        if mode == "menu" and #shows == 0 and PC then
-            draw_full(out, T.empty, { T.empty_pc, ROOT, T.empty_end })
-        elseif mode == "menu" and #shows == 0 then
-            draw_full(out, T.empty, { T.empty_tv[1], T.empty_tv[2], T.empty_end })
-        elseif mode == "menu" then draw_menu(out)
+        if mode == "menu" and #shows == 0 then
+            draw_page(out, T.empty, PC and { T.empty_pc, ROOT, T.empty_end } or { T.empty_tv[1], T.empty_tv[2], T.empty_end })
         elseif asked_t then
             local left = math.ceil(math.max(touched, asked_t) + ASK_OFF - mp.get_time())
-            draw_full(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(0, left)) })
-        elseif mode == "pause" or seek_t > 0 then draw_pause(out)
-        elseif mode == "play" and not ready and mp.get_time() - opened_t > 1 then
-            place(-1, 0)
-            panel(out, 24, 202, width(T.connecting, 28) + 56, 76)
-            out[#out + 1] = text(T.connecting, 52, 240, 28)
+            draw_page(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(0, left)) })
         end
-        if sub_t > 0 then draw_subs(out)
-        elseif vol_t > 0 then
-            local mute, vol = mp.get_property_bool("mute"), math.floor(mp.get_property_number("volume", 0) + 0.5)
-            place(0, -1)
-            panel(out, 24, 24, 752, 76)
-            local name, px = fit(mute and T.muted or T.volume, 28, 18, 124)
-            out[#out + 1] = text(name, 52, 62, px)
-            track(out, 188, 56, 480, 12, mute and 0 or vol / 100)
-            out[#out + 1] = text(tostring(vol), 748, 62, 28, TEXT, 6)
-        elseif toast_t > 0 and (mode ~= "menu" or #shows == 0) then
-            local s, px = fit(toast, 27, 22, 696)
-            place(-1, -1)
-            panel(out, 24, 24, width(s, px) + 56, 76)
-            out[#out + 1] = text(s, 52, 62, px)
-        end
+        local over = {}
+        bottom = draw_bottom(over)
+        if mode == "menu" and #shows > 0 then draw_menu(out, not bottom) end
+        for _, s in ipairs(over) do out[#out + 1] = s end
+        if sub_t > 0 then draw_side(out, bottom or H) end
     end
     local live = (mode == "play" or mode == "pause") and held <= HOLD and not asked_t and not help
     mp.set_property_bool("sub-visibility", live)
-    mp.set_property_number("sub-pos", (mode == "pause" or seek_t > 0) and 67 or 100)   -- above the pause panel
+    mp.set_property_number("sub-pos", bottom and math.floor(100 * bottom / H + 1) or 100)   -- above what is at the bottom
     local data = table.concat(out, "\n")
     if data ~= osd.data then osd.data = data osd:update() end
+    if scrolling then glide:resume() end
 end
 
 -- Controls --------------------------------------------------------------------------------------------
 
-local glide
 glide = mp.add_periodic_timer(1 / 60, function()
     slide = slide * 0.72
-    if math.abs(slide) < 1 then slide = 0 glide:kill() end
+    if math.abs(slide) < 0.02 then slide = 0 end
+    if slide == 0 and not scrolling then glide:kill() end
     draw()
 end, true)
 
@@ -929,7 +987,8 @@ local function turn(d)
         local n, i = #shows, sel + d
         i = n >= 5 and (i - 1) % n + 1 or math.max(1, math.min(n, i))
         if i ~= sel then
-            slide = d * 40 glide:resume()
+            local _, _, circle = menu_rows()
+            slide = slide + (circle and d or i - sel) glide:resume()
             preview:kill() preview:resume()
             pick = nil
         end

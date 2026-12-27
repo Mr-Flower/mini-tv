@@ -25,4 +25,4 @@ export MINITV_DIR MINITV_STATE
 monitor=
 [ -z "$MINITV_PC" ] || [ ! -f "$MINITV_STATE" ] || monitor=$(LC_ALL=C sed -n 's/.*"monitor": *"\([^"\]*\)".*/\1/p' "$MINITV_STATE")
 [ -z "$monitor" ] || set -- --fs-screen-name="$monitor" --fs "$@"
-exec mpv --config-dir="$here/mpv" "$@"
+exec "${MINITV_MPV:-mpv}" --config-dir="$here/mpv" "$@"

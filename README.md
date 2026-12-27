@@ -154,6 +154,7 @@ The series knob button is on GPIO 3 because that pin can wake a Raspberry Pi tha
 | `convert/` | episode conversion and its tests |
 | `preview/` | interactive preview of the interface, in English only |
 | `images/` | the pictures on this page |
+| `DESIGN.md` | the rules of the interface: sizes, places, menu |
 | `PRODUCT.md` | product decisions |
 
 ## Development

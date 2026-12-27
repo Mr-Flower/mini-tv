@@ -29,7 +29,8 @@ A 7-inch, 1024x600 screen (or 5-inch, 800x480) inside a 3D-printed case. No keyb
 - Each series remembers its episode, position, subtitles and audio.
 - The interface is in English by default, and can be switched to Italian, French, Spanish or German.
 - PC version (AppImage): same interface, with the keys of a video player instead of the two knobs (Space and Enter stop the video, live channels included, and open the menu, which waits without a time limit; ← → 10 seconds, ↑ ↓ volume), plus full screen and picture scaling, remembered for each series and channel.
-- Subtitles sit at the bottom and must not be covered while watching.
+- Subtitles sit at the bottom and must not be covered while watching: they move above whatever shows up there.
+- The look and the place of everything on screen follow `DESIGN.md`.
 
 ## Evidence on Hand
 In the preview, names, episodes and images are examples.

@@ -11,8 +11,10 @@ export MINITV_PC=1
 # KDE's task bar looks at the name of the program first, so mpv runs from a copy with our name.
 MINITV_MPV=${XDG_CACHE_HOME:-$HOME/.cache}/minitv/mini_tv
 if ! cmp -s "$(command -v mpv)" "$MINITV_MPV"; then
-    mkdir -p "${MINITV_MPV%/*}" && cp "$(command -v mpv)" "$MINITV_MPV.new" && mv -f "$MINITV_MPV.new" "$MINITV_MPV"
+    mkdir -p "${MINITV_MPV%/*}" && cp "$(command -v mpv)" "$MINITV_MPV.$$" && mv -f "$MINITV_MPV.$$" "$MINITV_MPV"
+    rm -f "$MINITV_MPV.$$"
 fi
-[ -x "$MINITV_MPV" ] || MINITV_MPV=mpv     # no room, or a disk where programs cannot run
+# No room, a disk where programs cannot run, or an mpv that only works from its own folder
+"$MINITV_MPV" --version >/dev/null 2>&1 || MINITV_MPV=mpv
 export MINITV_MPV
 exec "$here/minitv" "$@" --wayland-app-id=mini_tv --x11-name=mini_tv --audio-client-name="Mini TV"

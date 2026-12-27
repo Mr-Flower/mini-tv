@@ -57,7 +57,7 @@ b, h1, h2 { font-weight: 800; }
 #subs small { float: right; font-size: 22px; }
 #subList .on { background: rgb(255 255 255 / .2); border-radius: 10px; font-weight: 800; }
 
-#menu { inset: 0; background: linear-gradient(90deg, rgb(13 21 23 / .62) 0 52%, rgb(13 21 23 / .2)); }
+#menu { inset: 0; background: linear-gradient(0deg, rgb(13 21 23 / .7) 0 14%, transparent 23%), linear-gradient(90deg, rgb(13 21 23 / .62) 0 52%, rgb(13 21 23 / .2)); }
 #list { position: absolute; inset: 0; }
 #list div { position: absolute; left: 56px; width: 500px; height: 60px; line-height: 60px; font-size: 30px; color: var(--text); transition: translate .18s var(--out); }
 #sel { position: absolute; left: 24px; top: 134px; width: 600px; height: 136px; padding: 13px 32px 0; border-radius: 14px; background: rgb(13 21 23 / .9); color: var(--text); }
@@ -156,7 +156,7 @@ const show = (id, on) => $(id).hidden = !on, panel = (id, on) => $(id).classList
 function fitTitle(el, text) {
   if (el.textContent === text) return;
   el.textContent = text;
-  for (let s = 44; s >= 30; s -= 2) { el.style.fontSize = s + "px"; if (el.scrollWidth <= el.clientWidth) break; }
+  for (let s = 44; s >= 36; s -= 2) { el.style.fontSize = s + "px"; if (el.scrollWidth <= el.clientWidth) break; }
 }
 
 // Keeps the real video in line with what the TV is showing.

@@ -270,6 +270,29 @@ with tempfile.TemporaryDirectory() as tmp:
     tv.state.unlink()
     Path(tmp, "stato.json").unlink()
 
+    # Values of the wrong type are dropped, the good ones stay. A state that cannot be read is set aside, not destroyed.
+    tv.state.write_text(json.dumps({"volume": "loud", "last": "Abc", "series": {"A": 5, "Abc": {"t": 12, "dur": "x", "file": "02.mkv"}, "B": {"t": "x", "file": 3}}}))
+    tv = Tv(tmp, choice)
+    assert tv.file() == "02.mkv" and tv.get("time-pos") > 11.5 and tv.get("volume") == 50
+    # Only one at a time on the same state: the second leaves at once.
+    second = subprocess.run([HERE / "minitv", choice, "--vo=null", "--ao=null"], check=False, env={**os.environ, "MINITV_STATE": str(tv.state)}, capture_output=True, text=True, timeout=10)
+    assert "already open" in second.stderr, second
+    tv.close()
+    tv.state.write_text('{"series": {"Abc"')
+    Tv(tmp, choice).close()
+    assert Path(tmp, "state.json.bad").read_text() == '{"series": {"Abc"'
+    tv.state.unlink()
+
+    # A list with the name of a folder does not take its place, nor its position.
+    twins = Path(tmp, "twins")
+    clip(twins / "Foo" / "01.mkv")
+    (twins / "Foo.m3u").write_text("http://127.0.0.1:9/live\n")
+    tv.state.write_text(json.dumps({"series": {"Foo": {"t": 9, "file": "01.mkv"}}, "last": "Foo"}))
+    tv = Tv(tmp, twins)
+    assert tv.file() == "01.mkv" and tv.get("time-pos") > 8.5
+    tv.close()
+    tv.state.unlink()
+
     # A 4:3 picture inside a 16:9 frame loses its side bars; when the next episode is really 16:9 it is shown whole.
     bars = Path(tmp, "bars", "Old")
     clip(bars / "03.mkv")

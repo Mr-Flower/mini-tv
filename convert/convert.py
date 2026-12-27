@@ -29,6 +29,12 @@ def subtitle_codecs(src):
     return [s.get("codec_name") for s in json.loads(out).get("streams", [])]
 
 
+def duration(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", path],
+                         capture_output=True, text=True, check=True).stdout
+    return float(json.loads(out).get("format", {}).get("duration", 0))
+
+
 def convert(src, dst):
     """Writes to a temporary file and only renames it at the end: an interruption leaves no half-made episodes."""
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -75,8 +81,11 @@ def run(src_root, dst_root, failed, settle=0):
         print(f"[{n}/{len(todo)}] {src.relative_to(src_root)}", flush=True)
         try:
             convert(src, dst)
+            was, now = duration(src), duration(dst)
+            if now < was * 0.9:     # ffmpeg is happy with half a file; only a warning, some originals declare a wrong duration
+                print(f"      Check it before deleting the original: it lasts {now:.0f} s instead of {was:.0f}", file=sys.stderr, flush=True)
             print(f"      {src.stat().st_size / 1e6:.0f} MB -> {dst.stat().st_size / 1e6:.0f} MB", flush=True)
-        except (subprocess.CalledProcessError, OSError) as e:
+        except (subprocess.CalledProcessError, OSError, ValueError) as e:
             failed[src] = src.stat().st_mtime if src.exists() else 0
             print(f"      Not converted: {e}", file=sys.stderr, flush=True)
     return len(todo)

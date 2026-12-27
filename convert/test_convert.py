@@ -18,7 +18,7 @@ def streams(path):
 
 
 def run(src, dst):
-    return subprocess.run([sys.executable, SCRIPT, src, dst], capture_output=True, text=True)
+    return subprocess.run([sys.executable, SCRIPT, src, dst], check=False, capture_output=True, text=True)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -61,5 +61,11 @@ with tempfile.TemporaryDirectory() as tmp:
     r = run(src, dst)
     assert r.returncode == 0 and "everything is ready" in r.stdout, r.stdout + r.stderr
     assert before == (dst / "Series" / "Season 1" / "S01E01.mkv").stat().st_mtime_ns
+    # Half a file is converted, but it says so.
+    ff("-f", "lavfi", "-i", "testsrc2=s=320x180:d=20", show / "S01E04.mkv")
+    whole = (show / "S01E04.mkv").read_bytes()
+    (show / "S01E04.mkv").write_bytes(whole[:len(whole) // 2])
+    r = run(src, dst)
+    assert r.returncode == 0 and "Check it" in r.stderr, r.stderr
     assert run(src, src / "tv").returncode == 2, "must refuse a destination inside the source"
 print("All good")

@@ -19,13 +19,15 @@ One set of rules for everything the TV and the PC version draw over the video. T
 
 ## Text
 - One font, BPreplay Bold. Three sizes: 44 for the title, 30 for names and messages, 22 for details (26 for the lines of a
-  page). A text that is a little too long shrinks (44 down to 36, 30 down to 26, 22 down to 20). A longer one keeps its
+  page). Names in the lists that are a little too long shrink (44 down to 36, 30 down to 26, 22 down to 20); the
+  texts of the program can go a little lower, and none is under 18 on the 800x480 screen. A longer one keeps its
   size and ends with three dots; if it is the chosen one, after a second it scrolls to its end and
   back, stands still for a second and starts again.
 - White is what you read; grey (`SOFT`) is what helps: hints, headings, counters.
 
 ## Surface
 - One panel: dark, 90% opaque, corners of 14. The chosen row of a list is a light band inside it.
+- Text straight on the picture only in the menu, over a dark veil: on the left under the names, along the bottom under the hint.
 - One bar, 10 high, for progress, volume and turning off.
 
 ## Places

@@ -130,21 +130,32 @@ end
 
 local function load_state()
     local f = io.open(STATE, "r")
-    if not f then return end
-    local data = utils.parse_json(f:read("*a") or "")
-    f:close()
+    if not f and not utils.file_info(STATE) then return end
+    local data = f and utils.parse_json(f:read("*a") or "")
+    if f then f:close() end
     if type(data) == "table" and type(data.serie) == "table" then     -- written by version 0.1.0
         data.series, data.last, data.serie, data.ultima = data.serie, data.ultima, nil, nil
-        for _, m in pairs(data.series) do m.frame, m.foto = m.foto, nil end
+        for _, m in pairs(data.series) do if type(m) == "table" then m.frame, m.foto = m.foto, nil end end
     end
     if type(data) == "table" and type(data.series) == "table" then
         saved = data
+        for id, m in pairs(saved.series) do     -- a value of the wrong type would stop the program at every start
+            if type(m) == "table" then
+                m.t, m.dur = tonumber(m.t) or 0, tonumber(m.dur)
+                if type(m.file) ~= "string" then m.file = nil end
+                if type(m.frame) ~= "string" then m.frame = nil end
+            else saved.series[id] = nil end
+        end
         -- An empty table is read back as a list, and a list is saved without the series names.
         if not next(saved.series) then saved.series = {} end
-    else msg.warn("Unreadable state, starting from scratch: " .. STATE) end
+    else
+        os.rename(STATE, STATE .. ".bad")       -- the next save would destroy it
+        msg.warn("Unreadable state, starting from scratch. The old one is now " .. STATE .. ".bad")
+    end
 end
 
 -- Writes to a separate file, then renames it: after a power cut the previous file is still good.
+local save_failed = false
 local function save_state()
     saved.volume = mp.get_property_number("volume")
     local f, err = io.open(STATE .. ".new", "w")
@@ -155,6 +166,7 @@ local function save_state()
         if ok then return end
     end
     msg.error("Position not saved: " .. tostring(err))
+    if not save_failed then save_failed, toast, toast_t = true, T.not_saved, 6 end      -- said once
 end
 
 -- Series ----------------------------------------------------------------------------------------------
@@ -198,7 +210,7 @@ local function index_of(id)
     for i, x in ipairs(shows) do if x.id == id then return i end end
 end
 
-local names = {}    -- names already used in the menu
+local names = {}    -- names already used in the menu, with the last number added to each
 
 -- Adds to the menu a series (videos and links to episodes) and the channels found in the same folder.
 local function add(name, dir, eps, lists, film)
@@ -211,9 +223,11 @@ local function add(name, dir, eps, lists, film)
         if not seen[e.url] then seen[e.url], eps[#eps + 1], titles[e.url] = true, e.url, e.title end
     end
     local function put(x)
-        local n, base = 1, x.name
+        local base = x.name
+        local n = names[base] or 0
         while names[x.name] do n = n + 1 x.name = base .. " " .. n end
-        names[x.name] = true
+        names[base] = math.max(n, 1)
+        names[x.name] = names[x.name] or 1
         x.id = x.film and x.eps[1] or x.name     -- what the state is saved under: the name of a film can change when others arrive
         shows[#shows + 1] = x
     end
@@ -236,7 +250,6 @@ local function scan()
         to[#to + 1] = f
     end
     if #loose > 0 then add(ROOT:match("([^/]+)$") or ROOT, ROOT, loose, {}) end
-    for _, f in ipairs(lists) do add(f:gsub("%.%w+$", ""), ROOT, {}, { f }) end
     for _, d in ipairs(utils.readdir(ROOT, "dirs") or {}) do
         if not d:find("^%.") then
             local eps, more = {}, {}
@@ -244,7 +257,9 @@ local function scan()
             add(d, ROOT .. "/" .. d, eps, more)
         end
     end
-    for _, f in ipairs(films) do     -- last, so that they never take the name of a series
+    -- Lists and films last, so that they never take the name of a folder: the position is saved under it.
+    for _, f in ipairs(lists) do add(f:gsub("%.%w+$", ""), ROOT, {}, { f }) end
+    for _, f in ipairs(films) do
         local name = f:gsub("%.%w+$", "")
         local title = trim(plain(name))
         add(title ~= "" and title or name, ROOT, { f }, {}, true)
@@ -708,12 +723,31 @@ local function width(s, px)
 end
 
 -- A text that is a little too long shrinks, down to min; a longer one keeps its size and is cut.
-local function fit(s, px, min, max)
+local function measure(s, px, min, max)
     for size = px, min, -2 do
         if width(s, size) <= max then return s, size end
     end
-    while #s > 0 and width(s .. "...", px) > max do s = s:gsub("[%z\1-\127\192-\255]?[\128-\191]*$", "") end
-    return s .. "...", px
+    local ends = { 0 }      -- where each character ends: the cut falls between two of them
+    for i = 1, #s do
+        local after = s:byte(i + 1)
+        if not after or after < 128 or after > 191 then ends[#ends + 1] = i end
+    end
+    local low, high = 1, #ends
+    while high - low > 1 do
+        local mid = math.floor((low + high) / 2)
+        if width(s:sub(1, ends[mid]) .. "...", px) <= max then low = mid else high = mid end
+    end
+    return s:sub(1, ends[low]) .. "...", px
+end
+local fits = {}     -- the results, needed again at every redraw
+local function fit(s, px, min, max)
+    local k = table.concat({ px, min, max, s }, " ")
+    if not fits[k] then
+        local short, size = measure(s, px, min, max)
+        if width(s, px) == 0 then return short, size end     -- could not be measured yet
+        fits[k] = { short, size }
+    end
+    return fits[k][1], fits[k][2]
 end
 
 -- A list is as wide as its longest name needs, if the window has more room than the smallest one.
@@ -750,7 +784,7 @@ local function clock(s) s = math.max(0, math.floor(s)) return ("%02d:%02d"):form
 
 local function resize()
     local d = mp.get_property_native("osd-dimensions")
-    W, H, widths = 800, 480, {}
+    W, H, widths, fits = 800, 480, {}, {}
     if d and d.h and d.h > 0 and d.w > 0 then
         local zoom = math.min(d.w / W, d.h / H)
         -- With the desktop at 200%, twice the pixels are the same size to the eye. Never below two thirds: a 4K TV is far away
@@ -792,9 +826,10 @@ end
 
 local function draw_menu(out, hint)
     local column = list_width(shows, COLUMN)
-    -- A light veil everywhere plus one on the left, with a blurred right edge (the other edges stay off screen)
+    -- A light veil everywhere, one on the left, with a blurred right edge (the other edges stay off screen)
     out[#out + 1] = rect(0, 0, W, H, 0, INK, 0.2)
     out[#out + 1] = rect(-400, -400, 400 + column + 10, H + 800, 0, INK, 0.525):gsub("\\bord0", "\\bord0\\blur90", 1)
+    out[#out + 1] = rect(-400, H - EDGE - STRIP, W + 800, 400, 0, INK, 0.7):gsub("\\bord0", "\\bord0\\blur20", 1)      -- and one under the hint
     if sub_t > 0 then return end        -- one list at a time
     local x = shows[sel]
     local i, t = shown(x)
@@ -827,14 +862,17 @@ local function draw_time(out, x)
     local t, dur = mp.get_property_number("time-pos", 0), mp.get_property_number("duration", 0)
     if x.film then label = "" end      -- the name is already on the left
     panel(out, EDGE, y, W - 2 * EDGE, CARD)
-    local name, px = fit(title or x.name, MEDIUM, SMALL, W - 2 * LEFT - EDGE - width(label, MEDIUM))
+    local size      -- a file without a number has its whole name as label
+    label, size = fit(label, MEDIUM, SMALL, W / 2 - LEFT)
+    local name, px = fit(title or x.name, MEDIUM, SMALL, W - 2 * LEFT - EDGE - width(label, size))
     out[#out + 1] = text(name, LEFT, y + 36, px)
-    out[#out + 1] = text(label, right, y + 36, MEDIUM, TEXT, 6)
+    out[#out + 1] = text(label, right, y + 36, size, TEXT, 6)
     track(out, LEFT, y + 68, W - 2 * LEFT, dur > 0 and t / dur or 0)
     out[#out + 1] = text(clock(t), LEFT, y + 101, SMALL)
     out[#out + 1] = text("-" .. clock(dur - t), right, y + 101, SMALL, TEXT, 6)
     if PC and mode == "pause" then
-        local hint, size = fit(T.hint_pause, SMALL, 16, W - 2 * LEFT - 200)
+        local hint
+        hint, size = fit(T.hint_pause, SMALL, 16, W - 2 * LEFT - 200)
         out[#out + 1] = text(hint, W / 2, y + 101, size, SOFT, 5)
     end
     return y
@@ -863,8 +901,8 @@ local function draw_bottom(out)
     local x, left = playing(), math.ceil(MENU_BACK - idle_t)
     if vol_t > 0 then return draw_volume(out) end
     if mode == "menu" and #shows > 0 then
-        if note then return draw_message(out, note) end
         if from_play and x and left <= MENU_WARN then return draw_message(out, T.back_in:format(left)) end
+        if note then return draw_message(out, note) end
     elseif toast_t > 0 then return draw_message(out, toast)
     elseif asked_t or not x then return
     elseif mode == "pause" or seek_t > 0 then
@@ -908,7 +946,7 @@ local function draw_page(out, title, lines, progress)
         l, px = fit(l, SMALL + 4, 20, W - 2 * LEFT)
         out[#out + 1] = text(l, LEFT, y + ROW + (i - 0.5) * 36, px, SOFT)
     end
-    if progress then track(out, LEFT, y + ROW + #lines * 36 + 25, 688, progress) end
+    if progress then track(out, LEFT, y + ROW + #lines * 36 + 25, W - 2 * LEFT, progress) end
 end
 
 -- The keys: a table that fills the page.
@@ -951,7 +989,8 @@ local function draw()
     elseif help then draw_help(out)
     else
         if mode == "menu" and #shows == 0 then
-            draw_page(out, T.empty, PC and { T.empty_pc, ROOT, T.empty_end } or { T.empty_tv[1], T.empty_tv[2], T.empty_end })
+            if sub_t > 0 then draw_page(out, "", {})        -- one list at a time
+            else draw_page(out, T.empty, PC and { T.empty_pc, ROOT, T.empty_end } or { T.empty_tv[1], T.empty_tv[2], T.empty_end }) end
         elseif asked_t then
             local left = math.ceil(math.max(touched, asked_t) + ASK_OFF - mp.get_time())
             draw_page(out, T.ask, { PC and T.ask_pc or T.ask_tv, T.ask_off:format(math.max(0, left)) })
@@ -1098,7 +1137,7 @@ local function bind_knobs()
         end
     end, { complex = true })
 
-    mp.add_forced_key_binding("m", "volume-press", function(e)
+    for _, k in ipairs { "m", "M" } do mp.add_forced_key_binding(k, "volume-press-" .. k, function(e)
         touch()
         if e.event == "press" then volume(0)
         elseif e.event == "down" then vol_down, vol_long = mp.get_time(), false
@@ -1106,7 +1145,7 @@ local function bind_knobs()
             vol_down = nil
             if not vol_long then volume(0) end
         end
-    end, { complex = true })
+    end, { complex = true }) end
     bind("ESC", "quit", quit, true)
 end
 
@@ -1181,7 +1220,7 @@ mp.add_periodic_timer(0.05, function()
     vol_t, toast_t, sub_t, seek_t = vol_t - dt, toast_t - dt, sub_t - dt, seek_t - dt
     if vol_down and not vol_long and now - vol_down > 0.5 then
         vol_long = true
-        if mode ~= "off" then open_tracks(mode == "menu" and "language" or "sub") end
+        if mode ~= "off" and not asked_t then open_tracks(mode == "menu" and "language" or "sub") end
     end
     if series_down and now - series_down > HOLD then
         remember()
@@ -1226,7 +1265,7 @@ mp.register_event("shutdown", function() remember() save_state() end)
 
 load_state()
 for _, l in ipairs(LANGUAGES) do if l.code == saved.language then T = l end end
-mp.set_property_number("volume", saved.volume or 50)
+mp.set_property_number("volume", tonumber(saved.volume) or 50)
 resize()
 scan()
 -- Up to version 0.4.0 the videos in the main folder were a single series, even the films

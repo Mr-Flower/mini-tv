@@ -20,6 +20,16 @@ mkdir -p "$state_dir" || exit 1
 # Version 0.1.0 used another file name
 [ -f "$MINITV_STATE" ] || [ ! -f "$state_dir/stato.json" ] || cp "$state_dir/stato.json" "$MINITV_STATE"
 export MINITV_DIR MINITV_STATE
+# One at a time: each would overwrite the positions of the other. The lock lasts as long as mpv, which inherits it
+if command -v flock >/dev/null && (: >>"$MINITV_STATE.lock") 2>/dev/null; then     # a failed exec would end the script
+    exec 9>"$MINITV_STATE.lock"
+    flock -n 9
+    if [ $? = 1 ]; then      # other values: a disk without locks
+        echo "Mini TV is already open" >&2
+        [ -z "$MINITV_PC" ] || notify-send -a "Mini TV" "Mini TV" "Mini TV is already open" 2>/dev/null
+        exit 0
+    fi
+fi
 # Last time's full screen, on the same monitor. LC_ALL=C: with a name that is not UTF-8, sed would also
 # pass the rest of the state on to mpv, links and passwords included
 monitor=

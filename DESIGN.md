@@ -9,6 +9,8 @@ One set of rules for everything the TV and the PC version draw over the video. T
 - Past that limit the window has more room, not bigger margins: the menu shows more rows, lists widen as much as their
   longest name needs (a name is cut only if it would leave the window without picture), bars get longer, the page of the
   keys spreads out. Nothing is laid out on an 800x480 rectangle in the middle of a larger screen.
+- On a tiny screen (less than one and a half times 800x480, more if the desktop is scaled) texts are 12% larger than the
+  sizes below, unless they would no longer fit; the places stay the same.
 
 ## Lines and spacing
 - Two vertical lines on the left, mirrored on the right: panels start at 24 (`EDGE`), every text at 56 (`LEFT`).
@@ -35,7 +37,8 @@ One set of rules for everything the TV and the PC version draw over the video. T
 | --- | --- |
 | Left, full height | the menu |
 | Top left | the other lists: subtitles, audio, language. One list at a time: in the menu, language takes its place |
-| Bottom left | every message, one at a time: volume, loading, next episode, picture, errors, "back to the episode" |
+| Bottom centre | the volume, in place of any message |
+| Bottom left | every message, one at a time: loading, next episode, picture, errors, "back to the episode" |
 | Bottom, full width | how far the episode is |
 | Whole screen | what stops everything: the keys, turning off, "are you still watching?", no series |
 

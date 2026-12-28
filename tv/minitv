@@ -35,4 +35,6 @@ fi
 monitor=
 [ -z "$MINITV_PC" ] || [ ! -f "$MINITV_STATE" ] || monitor=$(LC_ALL=C sed -n 's/.*"monitor": *"\([^"\]*\)".*/\1/p' "$MINITV_STATE")
 [ -z "$monitor" ] || set -- --fs-screen-name="$monitor" --fs "$@"
+# Without this, once whoever started it has closed (Gear Lever does), the first warning mpv prints ends it: a click is enough
+trap '' PIPE
 exec "${MINITV_MPV:-mpv}" --config-dir="$here/mpv" "$@"

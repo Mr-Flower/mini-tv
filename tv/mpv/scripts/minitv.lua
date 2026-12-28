@@ -412,7 +412,10 @@ local preview = mp.add_timeout(0.25, function()
         no_crop()
         mp.set_property("start", "none")
         mp.set_property_bool("pause", true)
-        mp.commandv("loadfile", photo(x))
+        -- With a silent track, so that the audio output stays awake (see mpv.conf)
+        -- aid is not one of the options: mpv would put the choice made for another series back after the photo
+        mp.set_property("aid", "auto")
+        mp.command_native({ name = "loadfile", url = photo(x), options = { ["audio-files-append"] = "av://lavfi:anullsrc=r=48000" } })
     else
         mp.commandv("stop")
     end
@@ -682,6 +685,7 @@ local EDGE, LEFT = 24, 56       -- where panels start, and where every text star
 local ROW, STRIP, CARD, GAP = 54, 64, 136, 12     -- height of a row of a list, of a panel with one line and of one with three; space between two panels
 local COLUMN, SIDE = 600, 380   -- least width of the menu and of the other lists
 local LARGE, MEDIUM, SMALL = 44, 30, 22  -- text sizes
+local larger = 1        -- on a tiny screen every text is this much larger
 local TEXT, SOFT, INK, BLACK, WHITE = "F5F7F4", "C6C7B9", "17150D", "000000", "FFFFFF"   -- BGR
 local FONT = "BPreplay"        -- only the bold is included: without \b1 the system picks another font
 local LINE = 1.374      -- this font's line height relative to its size
@@ -700,7 +704,7 @@ local function rect(x, y, w, h, r, color, a)
     return ("{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H%s&\\1a&H%s&}"):format(color, alpha(a)) .. d.text
 end
 
-local function style(px) return ("\\bord0\\shad0\\b1\\q2\\fn%s\\fs%.1f"):format(FONT, px * LINE) end
+local function style(px) return ("\\bord0\\shad0\\b1\\q2\\fn%s\\fs%.1f"):format(FONT, px * LINE * larger) end
 local function escape(s) return (s:gsub("\\", "\\\226\129\160"):gsub("{", "\\{"):gsub("%c", " ")) end
 
 -- y is the centre of the line; an: 4 left, 5 centre, 6 right.
@@ -724,7 +728,7 @@ end
 
 -- A text that is a little too long shrinks, down to min; a longer one keeps its size and is cut.
 local function measure(s, px, min, max)
-    for size = px, min, -2 do
+    for size = px, min, -1 do
         if width(s, size) <= max then return s, size end
     end
     local ends = { 0 }      -- where each character ends: the cut falls between two of them
@@ -784,11 +788,13 @@ local function clock(s) s = math.max(0, math.floor(s)) return ("%02d:%02d"):form
 
 local function resize()
     local d = mp.get_property_native("osd-dimensions")
-    W, H, widths, fits = 800, 480, {}, {}
+    W, H, widths, fits, larger = 800, 480, {}, {}, 1.12
     if d and d.h and d.h > 0 and d.w > 0 then
         local zoom = math.min(d.w / W, d.h / H)
         -- With the desktop at 200%, twice the pixels are the same size to the eye. Never below two thirds: a 4K TV is far away
-        local limit = MAX_ZOOM * math.max(1, mp.get_property_number("display-hidpi-scale") or 1)
+        local scale = math.max(1, mp.get_property_number("display-hidpi-scale") or 1)
+        local limit = MAX_ZOOM * scale
+        if zoom >= 1.5 * scale then larger = 1 end
         zoom = math.max(math.min(zoom, limit), zoom * 2 / 3)
         W, H = d.w / zoom, d.h / zoom
     end
@@ -888,11 +894,12 @@ end
 
 local function draw_volume(out)
     local mute, vol = mp.get_property_bool("mute"), math.floor(mp.get_property_number("volume", 0) + 0.5)
-    local right = EDGE + COLUMN - (LEFT - EDGE)
-    panel(out, EDGE, H - EDGE - STRIP, COLUMN, STRIP)
+    local x = (W - COLUMN) / 2
+    local left, right = x + LEFT - EDGE, x + COLUMN - (LEFT - EDGE)
+    panel(out, x, H - EDGE - STRIP, COLUMN, STRIP)
     local name, px = fit(mute and T.muted or T.volume, MEDIUM, SMALL, 130)
-    out[#out + 1] = text(name, LEFT, H - LEFT, px)
-    track(out, LEFT + 146, H - LEFT, right - LEFT - 146 - 70, mute and 0 or vol / 100)
+    out[#out + 1] = text(name, left, H - LEFT, px)
+    track(out, left + 146, H - LEFT, right - left - 146 - 70, mute and 0 or vol / 100)
     out[#out + 1] = text(tostring(vol), right, H - LEFT, MEDIUM, TEXT, 6)
     return H - EDGE - STRIP
 end
@@ -921,7 +928,7 @@ local function draw_side(out, bottom)
     local title, px = fit(kind == "sub" and T.subtitles or T[kind], MEDIUM, SMALL, room)
     out[#out + 1] = text(title, LEFT, LEFT, px, SOFT)
     if kind == "sub" and #tracks("audio") > 1 then
-        local hint, size = fit(PC and "A: " .. T.audio or T.press_audio, SMALL, 16, room - 12 - width(title, px))
+        local hint, size = fit(PC and "A: " .. T.audio or T.press_audio, SMALL, 14, room - 12 - width(title, px))
         out[#out + 1] = text(hint, EDGE + side - (LEFT - EDGE), LEFT, size, SOFT, 6)
     end
     for r = 1, rows do

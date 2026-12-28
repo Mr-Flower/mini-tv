@@ -412,10 +412,7 @@ local preview = mp.add_timeout(0.25, function()
         no_crop()
         mp.set_property("start", "none")
         mp.set_property_bool("pause", true)
-        -- With a silent track, so that the audio output stays awake (see mpv.conf)
-        -- aid is not one of the options: mpv would put the choice made for another series back after the photo
-        mp.set_property("aid", "auto")
-        mp.command_native({ name = "loadfile", url = photo(x), options = { ["audio-files-append"] = "av://lavfi:anullsrc=r=48000" } })
+        mp.commandv("loadfile", photo(x))
     else
         mp.commandv("stop")
     end

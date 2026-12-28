@@ -557,16 +557,13 @@ with tempfile.TemporaryDirectory() as tmp:
         assert s["Channel"].get("dur") is None, s
         tv = Tv(tmp, lists, **pc)
         assert tv.file() == "Series.jpg" and tv.get("width") == 320, "the menu shows the last frame, without opening the link"
-        assert tv.get("current-ao") == "null", "the audio output stays awake behind the frame"
         time.sleep(1.5)
         assert tv.file() == "Series.jpg", "the frame stays still"
         tv.tap("LEFT", 1)
         assert tv.get("path") is None, "the frame belongs to another episode"
-        tv.cmd("set_property", "aid", 2)     # as if chosen for another series
         tv.tap("RIGHT", 1)
         assert tv.file() == "Series.jpg"
         tv.tap("ENTER", 1.5)
-        assert tv.get("options/aid") == "auto", "the audio of another series does not pass to this one"
         assert tv.file() == "64432.mkv" and 6 <= tv.get("time-pos") < 11, "resumes from the same episode, 5 seconds earlier"
         tv.tap("ENTER", 0.6)
         tv.tap("DOWN", 0.6)
